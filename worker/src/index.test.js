@@ -45,6 +45,20 @@ test("rejects malformed ICE candidates", () => {
   }, sender), null);
 });
 
+test("accepts incoming-ring acknowledgement for older clients", () => {
+  const packet = sanitizeSignal({
+    t: "ringing",
+    to: "DEF-347",
+    cid: "call-ring",
+    via: "remote"
+  }, sender);
+
+  assert.equal(packet.t, "ringing");
+  assert.equal(packet.from, sender.id);
+  assert.equal(packet.to, "DEF-347");
+  assert.equal(packet.cid, "call-ring");
+});
+
 test("relays per-peer connection acknowledgements", () => {
   const packet = sanitizeSignal({
     t: "connected",

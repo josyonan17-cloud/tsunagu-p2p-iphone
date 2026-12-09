@@ -988,7 +988,7 @@ async function onOffer(m){
 if(R.call){send({t:"busy",to:m.from,cid:m.cid,via:m.via});return}
 const known=peer(m.from);
 const pObj=known||{id:m.from,name:m.me.name,color:m.me.color};
-R.call=newCall(pObj,"in",m.via||"local");R.call.remoteOffer=m.sdp;R.call.mode=m.mode||"audio";R.msgs=[];R.pending=[];R.spark=[];hello();
+R.call=newCall(pObj,"in",m.via||"local");R.call.id=m.cid;R.call.remoteOffer=m.sdp;R.call.mode=m.mode||"audio";R.msgs=[];R.pending=[];R.spark=[];hello();
 $("#incoming").classList.add("on");lock();renderIncoming();A.ringStart("in");vib([40,120,40,120,40]);
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="incoming"){A.ringStop();$("#incoming").classList.remove("on");send({t:"reject",to:m.from,cid:m.cid});teardown(false);toast("不在着信がありました","warn");logCall("missed",0)}},40000))}
 async function acceptCall(){

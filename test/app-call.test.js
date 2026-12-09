@@ -64,6 +64,27 @@ test("acceptCall sends the SDP answer while microphone permission is pending", a
   assert.equal(audioTransceiver.direction, "sendrecv");
 });
 
+test("incoming call preserves the caller's call ID for the answer and ICE", async () => {
+  const onOffer = extractFunction("async function onOffer(m){", "\nasync function acceptCall()");
+  const context = {
+    R: { call: null, msgs: [], pending: [], spark: [], timers: [] },
+    peer: () => null,
+    newCall: (peerObj, dir, via) => ({ id: "generated-id", peer: peerObj, dir, via }),
+    hello() {},
+    $: () => ({ classList: { add() {} } }),
+    lock() {},
+    renderIncoming() {},
+    A: { ringStart() {} },
+    vib() {},
+    setTimeout: () => 0
+  };
+
+  await vm.runInNewContext(`${onOffer}; onOffer({cid:"caller-id",from:"remote-id",me:{name:"Peer",color:"jade"},sdp:{type:"offer",sdp:"offer"}})`, context);
+
+  assert.equal(context.R.call.id, "caller-id");
+  assert.equal(context.R.call.remoteOffer.sdp, "offer");
+});
+
 test("connection diagnostics include the ICE, peer-ack, and data-channel states", () => {
   const describeConnection = extractFunction("function connectionDetails(){", "\nfunction updateConnectionDetails");
   const result = vm.runInNewContext(`${describeConnection}; connectionDetails()`, {

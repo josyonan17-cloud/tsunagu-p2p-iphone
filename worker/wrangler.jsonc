@@ -1,0 +1,25 @@
+{
+  "name": "tsunagu-signaling",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-09",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PEERS",
+        "class_name": "PeerSession"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PeerSession"]
+    }
+  ],
+  "vars": {
+    "APP_ORIGIN": "https://josyonan17-cloud.github.io"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

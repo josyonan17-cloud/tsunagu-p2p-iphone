@@ -1,0 +1,13 @@
+{
+  "name": "tsunagu-p2p-iphone",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:signal": "node --test worker/src/index.test.js",
+    "dev:signal": "wrangler dev --config worker/wrangler.jsonc --port 8787",
+    "deploy:signal": "wrangler deploy --config worker/wrangler.jsonc"
+  },
+  "devDependencies": {
+    "wrangler": "^4.45.0"
+  }
+}

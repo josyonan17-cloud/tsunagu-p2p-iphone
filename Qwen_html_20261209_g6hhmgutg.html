@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>ツナグ P2P — サーバーなしで、直接使用する人と話す。</title>
-<meta name="description" content="サーバーを介さない直接接続。同じアプリを開いている人と、音声とチャットでそのまま話せます。">
+<title>ツナグ P2P — IDで1対1の通話。</title>
+<meta name="description" content="相手のIDを連絡先に登録してオンライン中に発信。音声とチャットは端末間で直接送受信します。">
 <meta name="theme-color" content="#120d18">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ツナグ">
@@ -576,7 +576,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const now=()=>Date.now(),D=864e5,pad=n=>String(n).padStart(2,"0");
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const uid=()=>crypto.randomUUID?crypto.randomUUID().slice(0,13):Math.random().toString(36).slice(2,10)+now().toString(36).slice(-4);
-function shortId(){const a="ACDEFGHJKLMNPQRTUVWXY3479";let s="";for(let i=0;i<6;i++)s+=a[Math.floor(Math.random()*a.length)];return s.slice(0,3)+"-"+s.slice(3)}
+function shortId(){const a="ACDEFGHJKLMNPQRTUVWXY3479",bytes=crypto.getRandomValues(new Uint8Array(6));let s="";for(const b of bytes)s+=a[b%a.length];return s.slice(0,3)+"-"+s.slice(3)}
 const fmtT=s=>pad(Math.floor(s/60))+":"+pad(Math.floor(s%60));
 const fmtClock=t=>{const d=new Date(t);return pad(d.getHours())+":"+pad(d.getMinutes())};
 function fmtRel(t){const d=new Date(t),n=new Date();const a=new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime(),b=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();const k=Math.round((a-b)/D);return k===0?"今日 "+fmtClock(t):k===1?"昨日 "+fmtClock(t):k<7?k+"日前 "+fmtClock(t):(d.getMonth()+1)+"月"+d.getDate()+"日"}
@@ -626,12 +626,14 @@ return`<span class="av ${size}" style="--av:${c.c};--av2:${c.c2}"><span>${esc(in
 
 /* ===================== state ===================== */
 const LSK="tsunagu.p2p.v1";
+const SEAT_KEY="tsunagu.seat.v2";
+const SIGNAL_URL="wss://tsunagu-signaling.qrothtein.workers.dev/ws";
 const DEF={sound:true,volume:.85,micGain:1,ns:true,ec:true,agc:true,monitor:false,fx:.7,vibrate:true,micId:"",sinkId:""};
 let S={peers:[],log:[],targetId:null,prefs:{...DEF},views:[],lastName:""};
 try{const raw=localStorage.getItem(LSK);if(raw){const d=JSON.parse(raw);S={peers:d.peers||[],log:d.log||[],targetId:d.targetId||null,prefs:{...DEF,...(d.prefs||{})},views:d.views||[],lastName:d.lastName||""}}}catch(e){}
 let ME=null;
-try{const s=sessionStorage.getItem("tsunagu.seat");if(s)ME=JSON.parse(s)}catch(e){}
-const R={bc:null,live:new Map(),call:null,pc:null,dc:null,raw:null,micTrack:null,sender:null,stream:null,
+try{const s=localStorage.getItem(SEAT_KEY)||sessionStorage.getItem("tsunagu.seat");if(s)ME=JSON.parse(s)}catch(e){}
+const R={bc:null,ws:null,wsRetry:null,wsAuthFailed:false,presIv:null,live:new Map(),call:null,pc:null,dc:null,raw:null,micTrack:null,sender:null,stream:null,
 nodes:{},an:{},lv:{local:0,remote:0},msgs:[],typing:false,peerTyping:0,stats:{rtt:0,loss:0,kbps:0,jit:0},spark:[],
 timers:[],iv:null,statIv:null,pending:[],manual:null,unread:0,devices:[],sinks:[],quality:"—",
 screenTrack:null,screenStream:null,videoSender:null};
@@ -642,7 +644,11 @@ const RELC={friend:"#4dc3ff",family:"#ffb347",work:"#9d7bff",other:"#2ee6a8"};
 let saveT=null;
 const persist=()=>{clearTimeout(saveT);saveT=setTimeout(flush,200)};
 function flush(){try{localStorage.setItem(LSK,JSON.stringify({peers:S.peers,log:S.log,targetId:S.targetId,prefs:S.prefs,views:S.views,lastName:ME?ME.name:S.lastName}));return true}catch(e){console.error("ツナグのデータを保存できませんでした",e);return false}}
-function saveSeat(){try{sessionStorage.setItem("tsunagu.seat",JSON.stringify(ME))}catch(e){}}
+function makeSecret(){const bytes=crypto.getRandomValues(new Uint8Array(32));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")}
+function saveSeat(){try{localStorage.setItem(SEAT_KEY,JSON.stringify(ME));sessionStorage.removeItem("tsunagu.seat");return true}
+catch(e){console.error("プロフィールを保存できませんでした",e);toast("プロフィールを保存できませんでした。ブラウザーの保存容量を確認してください","danger");return false}}
+if(ME&&(!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(ME.id)||typeof ME.name!=="string"||!ME.name.trim()))ME=null;
+if(ME&&!/^[a-f0-9]{64}$/.test(ME.secret||"")){ME.secret=makeSecret();if(!saveSeat())ME=null}
 const peer=id=>S.peers.find(p=>p.id===id);
 const livePeer=id=>R.live.get(id);
 const isLive=id=>R.live.has(id);
@@ -722,11 +728,41 @@ window.addEventListener("storage",e=>{
 if(e.key==="tsunagu-sig"&&e.newValue){try{onSig(JSON.parse(e.newValue).m)}catch(x){}}
 if(e.key===LSK&&e.newValue){try{const d=JSON.parse(e.newValue);mergeRemote(d)}catch(x){}}});
 hello();R.hb=setInterval(()=>{hello();prune()},2500);
+connectSignal();
 }
-function send(m){if(!ME)return;m.from=ME.id;m.ts=now();
-try{if(R.bc)R.bc.postMessage(m);else localStorage.setItem("tsunagu-sig",JSON.stringify({m,n:Math.random()}))}catch(e){}}
-function hello(){send({t:"hello",me:{id:ME.id,name:ME.name,color:ME.color},busy:!!R.call})}
-function prune(){let ch=false;for(const[k,v]of R.live){if(now()-v.seen>8000){R.live.delete(k);ch=true}}if(ch)refreshPresence()}
+function send(m){if(!ME)return;
+const packet={...m,from:ME.id,ts:now()};
+if(packet.to&&(packet.via==="remote"||R.call?.via==="remote")){
+if(R.ws?.readyState!==WebSocket.OPEN){if(packet.t!=="ice")toast("接続サーバーとの通信が切れました","warn");return}
+try{R.ws.send(JSON.stringify({t:"signal",message:packet}))}catch(e){console.error("通話信号を送信できませんでした",e);toast("通話信号を送信できませんでした","danger")}
+return}
+try{if(R.bc)R.bc.postMessage(packet);else localStorage.setItem("tsunagu-sig",JSON.stringify({m:packet,n:Math.random()}))}catch(e){console.error("同じ端末への信号を送信できませんでした",e)}}
+function hello(){send({t:"hello",me:{id:ME.id,name:ME.name,color:ME.color},busy:!!R.call});publishStatus()}
+function connectSignal(){
+if(!SIGNAL_URL||!ME?.secret||R.wsAuthFailed)return;
+let ws;
+try{ws=new WebSocket(`${SIGNAL_URL}?peerId=${encodeURIComponent(ME.id)}`)}catch(e){console.error("シグナリングサーバーに接続できません",e);scheduleSignalRetry();return}
+R.ws=ws;
+ws.onopen=()=>{ws.send(JSON.stringify({t:"auth",id:ME.id,secret:ME.secret,name:ME.name,color:ME.color}))};
+ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(err){console.error("サーバーから不正な応答を受信しました",err);return}
+if(m.t==="ready"){R.wsAuthFailed=false;publishStatus();refreshRemotePresence();refreshPresence();clearInterval(R.presIv);R.presIv=setInterval(refreshRemotePresence,12000)}
+else if(m.t==="auth-error"){R.wsAuthFailed=true;toast(m.message||"プロフィール認証に失敗しました","danger")}
+else if(m.t==="presence"){if(m.online)R.live.set(m.id,{...m,via:"remote",seen:now()});else if(R.live.get(m.id)?.via==="remote")R.live.delete(m.id);refreshPresence()}
+else if(m.t==="signal"&&m.message)onSig(m.message);
+else if(m.t==="error")toast(m.message||"サーバー処理に失敗しました","warn")};
+ws.onerror=e=>console.error("シグナリング接続でエラーが発生しました",e);
+ws.onclose=()=>{if(R.ws===ws)R.ws=null;clearInterval(R.presIv);R.presIv=null;
+for(const[id,p]of R.live)if(p.via==="remote")R.live.delete(id);
+refreshPresence();scheduleSignalRetry()};
+}
+function scheduleSignalRetry(){if(R.wsRetry||R.wsAuthFailed)return;R.wsRetry=setTimeout(()=>{R.wsRetry=null;connectSignal()},5000)}
+function publishStatus(){if(R.ws?.readyState===WebSocket.OPEN)R.ws.send(JSON.stringify({t:"status",name:ME.name,color:ME.color,busy:!!R.call}))}
+function refreshRemotePresence(){
+if(R.ws?.readyState!==WebSocket.OPEN)return;
+const ids=[...new Set(S.peers.map(p=>p.id))].slice(0,100);
+R.ws.send(JSON.stringify({t:"presence-query",ids}));
+}
+function prune(){let ch=false;for(const[k,v]of R.live){if(v.via!=="remote"&&now()-v.seen>8000){R.live.delete(k);ch=true}}if(ch)refreshPresence()}
 function mergeRemote(d){
 let ch=false;
 (d.peers||[]).forEach(p=>{const l=peer(p.id);if(!l){S.peers.push(p);ch=true}else if((p.updatedAt||0)>(l.updatedAt||0)){Object.assign(l,p);ch=true}});
@@ -749,6 +785,7 @@ case"ice":onIce(m);break;
 case"cancel":if(R.call&&R.call.id===m.cid&&R.call.dir==="in"){A.ringStop();$("#incoming").classList.remove("on");teardown(false);toast("相手が発信を取り消しました","info")}break;
 case"reject":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手が応答を拒否しました","warn");endCall("rejected")}break;
 case"busy":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は別の通話中です","warn");endCall("busy")}break;
+case"offline":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は現在オフラインです","warn");endCall("noanswer")}break;
 case"hangup":if(R.call&&R.call.id===m.cid){A.ringStop();endCall("remote")}break;
 }}
 function refreshPresence(){updateBadges();if(U.view==="home")renderHome();if(U.view==="link")renderLink();if(U.view==="people")renderRows();if(R.call)renderCall()}
@@ -805,10 +842,8 @@ async function startScreenShare(){
   if(stream.getAudioTracks().length){toast("画面と共有音声を送信しています","ok")}
   else{toast("画面を共有しています（この端末からは共有音声を取得できません）","info")}
   try{
-   if(R.call.via==="local"){
-    const offer=await R.pc.createOffer();await R.pc.setLocalDescription(offer);
-    send({t:"screen-offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription});
-   }
+   const offer=await R.pc.createOffer();await R.pc.setLocalDescription(offer);
+   send({t:"screen-offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,via:R.call.via});
   }catch(e){toast("画面共有の再交渉に失敗しました","danger")}
   renderCall();
  }catch(e){if(e.name==="NotAllowedError")toast("画面共有がキャンセルされました","info");else toast(`画面共有を開始できませんでした: ${e.message||e}`,"danger")}
@@ -821,7 +856,7 @@ async function stopScreenShare(){
  if(R.videoSender){try{await R.videoSender.replaceTrack(null)}catch(e){}}
  R.videoSender=null;
  const v=$("#remoteVideo");if(v){v.hidden=true;v.srcObject=null}
- if(R.call){renderCall();if(R.call.via==="local"){try{const offer=await R.pc.createOffer();await R.pc.setLocalDescription(offer);send({t:"screen-offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription})}catch(e){}}}
+ if(R.call){renderCall();try{const offer=await R.pc.createOffer();await R.pc.setLocalDescription(offer);send({t:"screen-offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,via:R.call.via})}catch(e){console.error("画面共有の再交渉に失敗しました",e)}}
  toast("画面共有を終了しました","info")}
 
 /* ===================== peer connection ===================== */
@@ -832,7 +867,7 @@ const ICE={iceServers:[
 function makePC(){
 const pc=new RTCPeerConnection(ICE);
 pc.onicecandidate=e=>{if(!e.candidate||!R.call)return;
-if(R.call.via==="local")send({t:"ice",to:R.call.peer.id,cid:R.call.id,c:e.candidate.toJSON()});
+send({t:"ice",to:R.call.peer.id,cid:R.call.id,c:e.candidate.toJSON(),via:R.call.via});
 };
 pc.ontrack=e=>{
  if(e.track.kind==="video"){const v=$("#remoteVideo");if(v){v.srcObject=e.streams[0]||new MediaStream([e.track]);v.hidden=false}return}
@@ -879,9 +914,10 @@ async function startCall(id){
 if(R.call){toast("すでに通話中です","warn");return}
 const p=livePeer(id)||peer(id);
 if(!p){toast("相手が見つかりません","warn");return}
+if(p.via==="remote"&&R.ws?.readyState!==WebSocket.OPEN){toast("接続サーバーが切断されました。少し待ってからお試しください","warn");return}
 if(!isLive(id)&&!navigator.onLine){toast("オフラインのようです","warn")}
 A.ensure();
-R.call=newCall(p,"out","local");R.msgs=[];R.pending=[];R.spark=[];
+R.call=newCall(p,"out",p.via||"local");R.msgs=[];R.pending=[];R.spark=[];hello();
 openCall();A.whoosh&&A.whoosh();vib(12);
 const ok=await ensureMedia();
 R.call.mode=ok?"audio":"text";
@@ -893,15 +929,15 @@ if(R.micTrack)try{await R.sender.replaceTrack(R.micTrack)}catch(e){}
 setupDC(R.pc.createDataChannel("tsunagu",{ordered:true}));
 try{
 const of=await R.pc.createOffer();await R.pc.setLocalDescription(of);
-send({t:"offer",to:id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode});
+send({t:"offer",to:id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode,via:R.call.via});
 R.call.phase="ringing";renderCall();A.ringStart("out");
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="ringing"){send({t:"cancel",to:id,cid:R.call.id});A.ringStop();toast("応答がありませんでした","warn");endCall("noanswer")}},32000));
 }catch(e){toast("発信を開始できませんでした","danger");endCall("failed")}}
 async function onOffer(m){
-if(R.call){send({t:"busy",to:m.from,cid:m.cid});return}
+if(R.call){send({t:"busy",to:m.from,cid:m.cid,via:m.via});return}
 const known=peer(m.from);
 const pObj=known||{id:m.from,name:m.me.name,color:m.me.color};
-R.call=newCall(pObj,"in","local");R.call.remoteOffer=m.sdp;R.call.mode=m.mode||"audio";R.msgs=[];R.pending=[];R.spark=[];
+R.call=newCall(pObj,"in",m.via||"local");R.call.remoteOffer=m.sdp;R.call.mode=m.mode||"audio";R.msgs=[];R.pending=[];R.spark=[];hello();
 $("#incoming").classList.add("on");lock();renderIncoming();A.ringStart("in");vib([40,120,40,120,40]);
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="incoming"){A.ringStop();$("#incoming").classList.remove("on");send({t:"reject",to:m.from,cid:m.cid});teardown(false);toast("不在着信がありました","warn");logCall("missed",0)}},40000))}
 async function acceptCall(){
@@ -918,7 +954,7 @@ const tr=R.pc.getTransceivers().find(t=>t.receiver&&t.receiver.track&&t.receiver
 if(tr){R.sender=tr.sender;if(R.micTrack)await R.sender.replaceTrack(R.micTrack)}
 await flushIce();
 const an=await R.pc.createAnswer();await R.pc.setLocalDescription(an);
-send({t:"answer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color}});
+send({t:"answer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},via:R.call.via});
 }catch(e){toast("応答に失敗しました","danger");endCall("failed")}}
 function rejectCall(){if(!R.call)return;A.ringStop();send({t:"reject",to:R.call.peer.id,cid:R.call.id});$("#incoming").classList.remove("on");logCall("rejected",0);teardown(false);toast("着信を拒否しました","info")}
 async function onAnswer(m){
@@ -930,7 +966,7 @@ async function handleScreenOffer(m){
  try{
   await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));await flushIce();
   const answer=await R.pc.createAnswer();await R.pc.setLocalDescription(answer);
-  send({t:"screen-answer",to:m.from,cid:m.cid,sdp:R.pc.localDescription});
+  send({t:"screen-answer",to:m.from,cid:m.cid,sdp:R.pc.localDescription,via:R.call.via});
  }catch(e){toast("画面共有の接続に失敗しました","danger")}
 }
 async function handleScreenAnswer(m){
@@ -1137,18 +1173,17 @@ const live=[...R.live.values()].sort((a,b)=>a.name.localeCompare(b.name,"ja"));
 const saved=S.peers.filter(p=>!isLive(p.id)).slice(0,4);
 const recent=[...S.log].sort((a,b)=>b.ts-a.ts).slice(0,3);
 const tl=t?livePeer(t.id):null;
-const canCall=!!(t&&isLive(t.id));
+const canCall=!!(t&&isLive(t.id)&&!tl?.busy&&!R.call);
 $("#v-home").innerHTML=`
 <div class="grid">
 <div class="col">
   <div class="card station rv" style="--d:.16s">
     <div class="ct">あなた</div>
-    <div class="me-top" style="margin-top:13px">${avHTML(ME,"lg","on")}<div style="min-width:0"><div class="me-name">${esc(ME.name)}</div><span class="chip ok" style="margin-top:5px"><i class="dot live"></i>接続待機中</span></div></div>
+    <div class="me-top" style="margin-top:13px">${avHTML(ME,"lg","on")}<div style="min-width:0"><div class="me-name">${esc(ME.name)}</div><span class="chip ${R.ws?.readyState===WebSocket.OPEN?"ok":"off"}" style="margin-top:5px">${R.ws?.readyState===WebSocket.OPEN?'<i class="dot live"></i>オンライン':'接続準備中'}</span></div></div>
     <div class="idbox"><span class="g"><span class="k">YOUR ID</span><span class="v">${esc(ME.id)}</span></span>
       <button class="mini" data-a="copy" data-copy="${esc(ME.id)}" title="IDをコピー">${icon("copy",14,2)}</button>
       <button class="mini" data-a="profile" title="名前と色を変更">${icon("edit",14,2)}</button></div>
-    <div class="hint">このIDはウィンドウ／端末ごとの住所です。相手が同じアプリを開くと、下のレーダーに現れます。</div>
-    <button class="btn ghost sm blk" style="margin-top:11px" data-a="newwin">${icon("win",14)} もう一人ぶんのウィンドウを開く</button>
+    <div class="hint">このIDを相手に伝えて連絡先に登録してもらいます。IDはこのブラウザーに保存されます。</div>
   </div>
   <div class="card side weekc rv" style="--d:.3s"><div class="ct">この7日間</div>
     <div class="nums"><div class="num n1"><b>${ws.n}</b><span>回の通話</span></div><div class="num n2"><b>${ws.mins}</b><span>分話した</span></div><div class="num n3"><b>${ws.peers}</b><span>人の相手</span></div></div>
@@ -1166,7 +1201,7 @@ $("#v-home").innerHTML=`
     <span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span>
     <span class="core">${knot(38)}<b>つなぐ</b><small>${icon("mic",11,2.2)} 音声＋チャット</small></span></button>
   ${thread()}
-  <div class="stage-note">${t?(canCall?`押すと <b>${esc(t.name)}</b> の端末が鳴り、応答すると直接つながります。`:`<b>${esc(t.name)}</b> は今オフラインです。相手がこのアプリを開くと押せるようになります。`):`電話回線へ発信するアプリではありません。相手も同じアプリを開き、「接続」で招待コードを交換すると通話できます。iPhoneでマイクを使うにはHTTPSのURLで開いてください。`}</div>
+  <div class="stage-note">${t?(canCall?`押すと <b>${esc(t.name)}</b> の端末が鳴り、応答すると直接つながります。`:`<b>${esc(t.name)}</b> は今オフラインです。相手がこのアプリを開くと押せるようになります。`):`連絡先を登録すると、相手がオンラインのときボタン一つで発信できます。通話は1対1です。iPhoneでマイクを使うにはHTTPSのURLで開いてください。`}</div>
   ${!t?`<button class="btn pri sm" style="margin-top:12px" data-a="nav" data-v="link">${icon("link",14)} 相手と接続する</button>`:""}
 </div></div>
 <div class="col">
@@ -1177,10 +1212,10 @@ $("#v-home").innerHTML=`
         <button style="display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left" data-a="target" data-id="${esc(p.id)}">
         ${avHTML(p,"sm","on")}<span class="nm">${esc(p.name)}<br><span class="sub">${esc(p.id)}${p.busy?" · 通話中":""}</span></span></button>
         <button class="pcall" data-a="call" data-id="${esc(p.id)}" ${p.busy?"disabled":""} title="${esc(p.name)} に発信">${icon("phone",15,2)}</button></div>`).join("")
-      :`<div class="empty" style="padding:22px 10px"><span class="ei">${icon("users",24,1.7)}</span><h3>まだ誰もいません</h3><p>同じアプリを開いている人が見つかると、ここに自動で並びます。</p><button class="btn ghost sm" data-a="newwin">${icon("win",14)} 別ウィンドウで開く</button></div>`}
+      :`<div class="empty" style="padding:22px 10px"><span class="ei">${icon("users",24,1.7)}</span><h3>オンラインの人はいません</h3><p>登録した連絡先がアプリを開くと、ここに表示されます。</p><button class="btn ghost sm" data-a="add-peer">${icon("users",14)} 連絡先を追加</button></div>`}
       ${saved.length?`<div class="hint" style="margin-top:6px">オフラインの連絡先</div>${saved.map(p=>`<div class="pitem"><button style="display:flex;align-items:center;gap:11px;flex:1;min-width:0;text-align:left" data-a="target" data-id="${esc(p.id)}">${avHTML(p,"sm","")}<span class="nm">${esc(p.name)}<br><span class="sub">${esc(p.id)}</span></span></button><button class="pcall" data-a="open-peer" data-id="${esc(p.id)}" title="詳細">${icon("chev",15,2)}</button></div>`).join("")}`:""}
     </div>
-    <button class="link" data-a="nav" data-v="link">離れた相手と接続 ${icon("chev",13,2.4)}</button>
+    <button class="link" data-a="nav" data-v="link">連絡先と通話 ${icon("chev",13,2.4)}</button>
   </div>
   <div class="card side recentc rv" style="--d:.34s"><div class="ct">最近の通話</div>
     <div class="plist">${recent.length?recent.map(l=>{const o=other(l);const dir=l.a===ME.id?"発信":"着信";
@@ -1194,6 +1229,28 @@ $("#v-home").innerHTML=`
 
 /* ===================== render: link ===================== */
 function renderLink(){
+const contacts=S.peers.map(p=>({...p,online:livePeer(p.id)}));
+const online=contacts.filter(p=>p.online).length;
+const serverReady=R.ws?.readyState===WebSocket.OPEN;
+$("#v-link").innerHTML=`
+<div class="vhead"><div><h2 class="vtitle">通話</h2><p class="vdesc">連絡先を一度登録すれば、相手がオンラインのとき「話す」を押して発信できます。相手が応答すると1対1でつながります。</p></div>
+<button class="btn pri" data-a="add-peer">${icon("users",15)} 連絡先を追加</button></div>
+<div class="lgrid">
+<div class="card" style="padding:20px">
+  <div class="ct">連絡先<span class="r chip ${online?"ok":"off"}">${online}人オンライン</span></div>
+  <div class="plist">${contacts.length?contacts.map(p=>{const live=p.online;return`<div class="pitem"><span style="display:flex;align-items:center;gap:11px;flex:1;min-width:0">${avHTML(live||p,"sm",live?"on":"")}<span class="nm">${esc(p.name)}<br><span class="sub">${esc(p.id)}${live?(live.busy?" · 通話中":" · オンライン"):" · オフライン"}</span></span></span>
+    <button class="btn jade sm" data-a="call" data-id="${esc(p.id)}" ${live&&!live.busy&&!R.call?"":"disabled"}>${icon("phone",14,2)} 話す</button></div>`}).join("")
+  :`<div class="empty"><span class="ei">${icon("users",26,1.7)}</span><h3>連絡先がありません</h3><p>相手のプロフィールに表示されているIDを登録してください。</p><button class="btn pri sm" data-a="add-peer">${icon("users",14)} 連絡先を追加</button></div>`}</div>
+  ${contacts.length&&!online?`<div class="notice">${icon("info",15,2)}<span>相手にもアプリを開いてもらうと、オンラインになり「話す」ボタンが使えるようになります。</span></div>`:""}
+</div>
+<div class="card" style="padding:20px">
+  <div class="ct">あなたの接続情報</div>
+  <div class="irow"><span class="im"><span class="ik">あなたのID</span><span class="iv mono">${esc(ME.id)}</span></span><button class="btn ghost sm" data-a="copy" data-copy="${esc(ME.id)}">${icon("copy",14)} コピー</button></div>
+  <div class="notice">${icon("shield",15,2)}<span>相手にも自分のIDを一度伝えて、連絡先に登録してもらってください。通話音声は端末間で直接送信され、通話中の内容はシグナリングサーバーを経由しません。</span></div>
+  <div class="ct" style="margin-top:18px">接続状態<span class="r chip ${serverReady?"ok":"off"}">${serverReady?"サーバー接続中":SIGNAL_URL?"接続待機中":"サーバー準備中"}</span></div>
+  ${!SIGNAL_URL?`<p class="faint" style="font-size:12px;margin-top:8px">通話サーバーの公開設定が完了すると、ここにオンライン状態が表示されます。</p>`:""}
+</div></div>`}
+function renderLegacyLink(){
 const live=[...R.live.values()];
 const m=R.manual;
 $("#v-link").innerHTML=`
@@ -1496,14 +1553,14 @@ function renderModal(){if(!U.modal)return;const b=$("#modal");
 const head=t=>`<div class="mh"><b>${t}</b><button class="ibtn" data-a="modal-close">${icon("x",16,2.2)}</button></div>`;
 if(U.modal.kind==="profile"){
 b.innerHTML=head(ME?"プロフィール":"はじめましょう")+`<form data-f="profile"><div class="mb">
-<p class="muted" style="font-size:13px;margin-bottom:14px">このアプリを開いている人に、この名前と色が表示されます。通話した相手は自動で連絡先に登録され、必要なら連絡先画面から手動で追加できます。</p>
+<p class="muted" style="font-size:13px;margin-bottom:14px">このアプリを開いている人に、この名前と色が表示されます。IDと認証キーはこのブラウザーに保存されるため、サイトデータを消すとIDを引き継げません。</p>
 <div class="fld" id="fName"><label class="fl">表示名<span class="rq">*</span></label><input class="inp" id="pName" maxlength="18" value="${esc(ME?ME.name:(S.lastName||""))}" placeholder="例：たかし" autofocus><div class="fe">名前を入力してください</div></div>
 <div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${(ME?ME.color:"shu")===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}"><input type="radio" name="pcolor" value="${k}" data-c="pcolor" ${(ME?ME.color:"shu")===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
-${ME?`<div class="irow"><span class="im"><span class="ik">YOUR ID（このウィンドウ）</span><span class="iv mono">${esc(ME.id)}</span></span></div>`:""}
+${ME?`<div class="irow"><span class="im"><span class="ik">YOUR ID（このブラウザー）</span><span class="iv mono">${esc(ME.id)}</span></span></div>`:""}
 </div><div class="mf">${ME?'<button type="button" class="btn soft" data-a="modal-close">キャンセル</button>':""}<button class="btn pri" type="submit">${icon("check",15,2.4)} ${ME?"保存":"はじめる"}</button></div></form>`}
 else if(U.modal.kind==="add-peer"){
 b.innerHTML=head("連絡先を追加")+`<form data-f="add-peer"><div class="mb">
-<p class="muted" style="font-size:13px;margin-bottom:14px">相手のプロフィールに表示されている名前とIDを入力してください。連絡先はこの端末のブラウザーに保存されます。IDだけでは通話を開始できず、離れた相手とは通話のたびに招待コードを交換する必要があります。</p>
+<p class="muted" style="font-size:13px;margin-bottom:14px">相手のプロフィールに表示されている名前とIDを入力してください。連絡先はこの端末のブラウザーに保存されます。相手もアプリを開いてオンラインになれば、連絡先から発信できます。</p>
 <div class="fld" id="fNewPeerName"><label class="fl">名前<span class="rq">*</span></label><input class="inp" id="newPeerName" maxlength="18" placeholder="例：たかし" autofocus><div class="fe">名前を入力してください</div></div>
 <div class="fld" id="fNewPeerId"><label class="fl">相手のID<span class="rq">*</span></label><input class="inp mono" id="newPeerId" maxlength="7" placeholder="ABC-347" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="fe">IDは「ABC-347」の形式で入力してください。</div></div>
 <div class="fld"><label class="fl">関係</label><select class="sel" id="newPeerRel">${Object.entries(RELK).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
@@ -1561,7 +1618,7 @@ case"retry-mic":{const ok=await ensureMedia();if(ok){R.call.mode="audio";if(R.se
 case"play-audio":{const au=$("#remoteAudio");try{await au.play();R.needPlay=false;renderCall()}catch(x){toast("再生できませんでした","warn")}break}
 case"quick":sendChat(el.dataset.t);break;
 case"renego":if(R.pc&&R.call){try{const of=await R.pc.createOffer({iceRestart:true});await R.pc.setLocalDescription(of);
-if(R.call.via==="local")send({t:"offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode});
+send({t:"offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode,via:R.call.via});
 toast("再接続を試みています","info")}catch(x){toast("再接続できませんでした","danger")}}break;
 case"seg":U.seg=el.dataset.s;renderLink();A.tap();break;
 case"make-invite":makeInvite();break;
@@ -1583,7 +1640,7 @@ case"apply-view":{const v=S.views.find(x=>x.id===id);if(v){U.q=v.q;U.rel=v.rel;U
 case"del-view":{const i=S.views.findIndex(x=>x.id===id);if(i>=0){const s={v:S.views[i],i};S.views.splice(i,1);persist();renderSv();toast("ビューを削除しました","danger",{undo:()=>{S.views.splice(s.i,0,s.v);persist();renderSv();toast("元に戻しました","ok")}})}break}
 case"export":dl("tsunagu-backup.json",JSON.stringify({peers:S.peers,log:S.log,views:S.views},null,2),"application/json");toast("書き出しました","ok");break;
 case"reset-open":openModal("reset");break;
-case"reset-do":try{localStorage.removeItem(LSK);sessionStorage.removeItem("tsunagu.seat")}catch(x){}location.reload();break;
+case"reset-do":try{localStorage.removeItem(LSK);localStorage.removeItem(SEAT_KEY);sessionStorage.removeItem("tsunagu.seat")}catch(x){console.error("保存データを消去できませんでした",x)}location.reload();break;
 case"drawer-close":closeDrawer();break;
 case"modal-close":closeModal();break}});
 document.addEventListener("input",e=>{const k=e.target.dataset.i;if(!k)return;const v=e.target.value;
@@ -1616,8 +1673,8 @@ function id0(el){return el.dataset.id}
 document.addEventListener("submit",e=>{const f=e.target,k=f.dataset.f;if(!k)return;e.preventDefault();
 if(k==="profile"){const n=$("#pName").value.trim();if(!n){$("#fName").classList.add("bad");$("#pName").focus();return}
 const color=f.querySelector('input[name="pcolor"]:checked')?.value||"shu";
-if(ME){ME.name=n;ME.color=color;saveSeat();S.lastName=n;persist();closeModal();hello();updateMe();renderView();toast("プロフィールを更新しました","ok")}
-else{ME={id:shortId(),name:n,color};saveSeat();S.lastName=n;persist();closeModal();boot()}return}
+if(ME){const previous={...ME};ME.name=n;ME.color=color;if(!saveSeat()){ME=previous;return}S.lastName=n;persist();closeModal();hello();updateMe();renderView();toast("プロフィールを更新しました","ok")}
+else{ME={id:shortId(),name:n,color,secret:makeSecret()};if(!saveSeat()){ME=null;return}S.lastName=n;persist();closeModal();boot()}return}
 if(k==="add-peer"){
 const name=$("#newPeerName").value.trim(),id=$("#newPeerId").value.trim().toUpperCase(),nameField=$("#fNewPeerName"),idField=$("#fNewPeerId");
 if(!name){nameField.classList.add("bad");$("#newPeerName").focus();return}
@@ -1629,7 +1686,7 @@ const previousTarget=S.targetId,p={id,name,color:"shu",rel:$("#newPeerRel").valu
 S.peers.push(p);if(!S.targetId)S.targetId=id;
 if(!flush()){S.peers.pop();S.targetId=previousTarget;toast("連絡先を端末に保存できませんでした。ブラウザーの空き容量を確認してください。","danger");return}
 clearTimeout(saveT);saveT=null;
-closeModal();renderView();toast(`${name} を連絡先に保存しました`,"ok");return}
+closeModal();refreshRemotePresence();renderView();toast(`${name} を連絡先に保存しました`,"ok");return}
 if(k==="peer"){const p=peer(f.dataset.id);if(!p)return;const n=$("#eName").value.trim();
 if(!n){$("#fPName").classList.add("bad");return}
 p.name=n;p.rel=$("#eRel").value;p.memo=$("#eMemo").value.trim();p.color=f.querySelector('input[name="ecolor"]:checked')?.value||p.color;p.updatedAt=now();

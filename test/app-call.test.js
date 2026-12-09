@@ -80,6 +80,31 @@ test("connection diagnostics include the ICE, peer-ack, and data-channel states"
   assert.match(result, /相手確認:未/);
 });
 
+test("data-channel profile acts as a remote confirmation fallback", () => {
+  const onDataFunction = extractFunction("function onData(d){", "\nfunction pushMsg()");
+  const call = { peer: { name: "Old", color: "shu" }, localConnected: true };
+  let ackSent = 0;
+  let finishCount = 0;
+  const context = {
+    R: { call, msgs: [] },
+    sendConnectionAck: () => { ackSent++; },
+    finishCallConnection: () => { finishCount++; },
+    renderCall() {},
+    pushMsg() {},
+    vib() {},
+    now: () => 1,
+    esc: value => value
+  };
+
+  vm.runInNewContext(`${onDataFunction}; onData({t:"profile",me:{name:"Peer",color:"jade"}})`, context);
+
+  assert.equal(call.remoteConnected, true);
+  assert.equal(call.peer.name, "Peer");
+  assert.equal(call.peer.color, "jade");
+  assert.equal(ackSent, 1);
+  assert.equal(finishCount, 1);
+});
+
 test("ICE restart uses the renegotiation signal and runs at most once", async () => {
   const restartIce = extractFunction("async function restartIce(){", "\nfunction startConnectionTimeout");
   const iceHelpers = extractFunction("function sendIceCandidate(candidate,call){", "\nfunction finishCallConnection");

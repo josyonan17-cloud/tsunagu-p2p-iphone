@@ -937,7 +937,8 @@ function updateConnectionDetails(){const el=$("#callNet");if(el)el.textContent=c
 function onData(d){
 if(d.t==="msg"){R.msgs.push({side:"them",name:R.call?R.call.peer.name:"相手",text:d.text,ts:d.ts||now()});A.msgIn();vib(8);pushMsg();}
 else if(d.t==="typing"){R.peerTyping=d.on?now():0;const el=$("#typing");if(el)el.innerHTML=d.on?`<i></i><i></i><i></i> ${esc(R.call.peer.name)} が入力中…`:""}
-else if(d.t==="profile"&&R.call){R.call.peer.name=d.me.name;R.call.peer.color=d.me.color;renderCall()}
+else if(d.t==="profile"&&R.call){R.call.peer.name=d.me.name;R.call.peer.color=d.me.color;
+R.call.remoteConnected=true;if(R.call.localConnected)sendConnectionAck();finishCallConnection();renderCall()}
 else if(d.t==="react"){R.msgs.push({side:"them",name:R.call?R.call.peer.name:"相手",text:d.e,ts:now()});A.blip();pushMsg()}}
 function pushMsg(){const log=$("#chatLog");if(!log)return;
 const m=R.msgs[R.msgs.length-1];

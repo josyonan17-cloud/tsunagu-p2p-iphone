@@ -789,7 +789,7 @@ case"cancel":if(R.call&&R.call.id===m.cid&&R.call.dir==="in"){A.ringStop();$("#i
 case"reject":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手が応答を拒否しました","warn");endCall("rejected")}break;
 case"busy":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は別の通話中です","warn");endCall("busy")}break;
 case"offline":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は現在オフラインです","warn");endCall("noanswer")}break;
-case"connected":if(R.call&&R.call.id===m.cid){R.call.remoteConnected=true;finishCallConnection()}break;
+case"connected":if(R.call&&R.call.id===m.cid){const c=R.call;c.remoteConnected=true;if(c.ackTimer){clearTimeout(c.ackTimer);c.ackTimer=null}if(c.localConnected)sendConnectionAck();finishCallConnection()}break;
 case"hangup":if(R.call&&R.call.id===m.cid){A.ringStop();endCall("remote")}break;
 }}
 function refreshPresence(){updateBadges();if(U.view==="home")renderHome();if(U.view==="link")renderLink();if(U.view==="people")renderRows();if(R.call)renderCall()}
@@ -900,7 +900,7 @@ analyse("remote",st)};
 pc.onconnectionstatechange=()=>{
 const s=pc.connectionState;
 if(s==="connected"&&R.call){
-if(!R.call.localConnected){R.call.localConnected=true;send({t:"connected",to:R.call.peer.id,cid:R.call.id,via:R.call.via})}
+if(!R.call.localConnected){R.call.localConnected=true;sendConnectionAck()}
 finishCallConnection()
 }
 else if(s==="failed"){if(R.call){toast("接続できませんでした。ネットワークをご確認ください","danger");A.fail();endCall("failed")}}
@@ -933,7 +933,7 @@ R.msgs.push({side:"me",name:ME.name,text:t,ts:now()});pushMsg();A.blip();dcSend(
 /* ===================== call flow ===================== */
 function newCall(peerObj,dir,via){
 return{id:uid(),peer:{id:peerObj.id,name:peerObj.name,color:peerObj.color},dir,via,phase:dir==="out"?"dialing":"incoming",
-startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false}}
+startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false,ackTimer:null}}
 async function startCall(id){
 if(R.call){toast("すでに通話中です","warn");return}
 const p=livePeer(id)||peer(id);
@@ -966,21 +966,33 @@ $("#incoming").classList.add("on");lock();renderIncoming();A.ringStart("in");vib
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="incoming"){A.ringStop();$("#incoming").classList.remove("on");send({t:"reject",to:m.from,cid:m.cid});teardown(false);toast("不在着信がありました","warn");logCall("missed",0)}},40000))}
 async function acceptCall(){
 if(!R.call||R.call.phase!=="incoming")return;
+const call=R.call;
 A.ringStop();A.ensure();$("#incoming").classList.remove("on");
-R.call.phase="connecting";openCall();renderCall();
-const ok=await ensureMedia();
-if(!ok&&R.call.mode==="audio")R.call.mode="text";
-R.pc=makePC();
- R.pc.addTransceiver("video",{direction:"sendrecv"});
+call.phase="connecting";openCall();renderCall();
+const mediaTask=ensureMedia();let mediaTimer;
+const ok=await Promise.race([mediaTask,new Promise(resolve=>{mediaTimer=setTimeout(()=>resolve(null),1200)})]);
+clearTimeout(mediaTimer);
+if(R.call!==call)return;
+if(ok===false&&call.mode==="audio")call.mode="text";
+const pc=makePC();R.pc=pc;
+ pc.addTransceiver("video",{direction:"sendrecv"});
 try{
-await R.pc.setRemoteDescription(new RTCSessionDescription(R.call.remoteOffer));
-const tr=R.pc.getTransceivers().find(t=>t.receiver&&t.receiver.track&&t.receiver.track.kind==="audio");
-if(tr){R.sender=tr.sender;if(R.micTrack)await R.sender.replaceTrack(R.micTrack)}
+await pc.setRemoteDescription(new RTCSessionDescription(call.remoteOffer));
+if(R.call!==call){pc.close();return}
+const tr=pc.getTransceivers().find(t=>t.receiver&&t.receiver.track&&t.receiver.track.kind==="audio");
+if(tr){R.sender=tr.sender;tr.direction="sendrecv"}
 await flushIce();
-const an=await R.pc.createAnswer();await R.pc.setLocalDescription(an);
-send({t:"answer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},via:R.call.via});
+const an=await pc.createAnswer();await pc.setLocalDescription(an);
+if(R.call!==call){pc.close();return}
+send({t:"answer",to:call.peer.id,cid:call.id,sdp:pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},via:call.via});
 startConnectionTimeout();
-}catch(e){toast("応答に失敗しました","danger");endCall("failed")}}
+if(ok===true&&R.micTrack&&R.sender)R.sender.replaceTrack(R.micTrack).then(applyMute).catch(error=>{console.error("マイクトラックを接続できませんでした",error);toast("マイクを通話に接続できませんでした","danger")});
+if(ok===null)mediaTask.then(async available=>{
+if(R.call!==call)return;
+if(!available){if(call.mode==="audio"){call.mode="text";sysMsg("マイクが使えないため、文字チャットのみで接続します。");renderCall()}return}
+if(R.pc===pc&&R.sender)try{await R.sender.replaceTrack(R.micTrack);applyMute()}catch(error){console.error("マイクトラックを接続できませんでした",error);toast("マイクを通話に接続できませんでした","danger")}
+},error=>{console.error("マイクの準備に失敗しました",error);if(R.call===call){call.mode="text";renderCall()}})
+}catch(e){if(R.call===call){toast("応答に失敗しました","danger");endCall("failed")}else console.error("終了済み通話の応答処理が失敗しました",e)}}
 function rejectCall(){if(!R.call)return;A.ringStop();send({t:"reject",to:R.call.peer.id,cid:R.call.id});$("#incoming").classList.remove("on");logCall("rejected",0);teardown(false);toast("着信を拒否しました","info")}
 async function onAnswer(m){
 if(!R.call||R.call.id!==m.cid)return;
@@ -1006,11 +1018,17 @@ else R.pending.push(c)}
 async function flushIce(){for(const c of R.pending){try{await R.pc.addIceCandidate(c)}catch(e){}}R.pending=[]}
 function finishCallConnection(){
 if(R.call&&R.pc?.connectionState==="connected"&&R.call.localConnected&&R.call.remoteConnected&&R.call.phase!=="connected")onConnected()}
+function sendConnectionAck(){
+const c=R.call;if(!c||!c.localConnected||c.via==="manual")return;
+send({t:"connected",to:c.peer.id,cid:c.id,via:c.via});
+if(c.remoteConnected||c.ackTimer)return;
+c.ackTimer=setTimeout(()=>{if(R.call!==c)return;c.ackTimer=null;if(c.phase==="connecting"&&!c.remoteConnected)sendConnectionAck()},1500)}
 function startConnectionTimeout(){
 const cid=R.call?.id;if(!cid)return;
 R.timers.push(setTimeout(()=>{if(R.call?.id===cid&&R.call.phase==="connecting"){toast("双方の接続を確認できませんでした。もう一度おかけください","warn");endCall("failed")}},25000))}
 function onConnected(){
 if(!R.call)return;
+if(R.call.ackTimer){clearTimeout(R.call.ackTimer);R.call.ackTimer=null}
 R.call.phase="connected";R.call.startedAt=now();A.ringStop();A.chime();vib([20,60,20]);
 R.timers.forEach(clearTimeout);R.timers=[];
 savePeerFromCall();
@@ -1062,6 +1080,7 @@ persist();U.flash=c.id;if(U.view==="log")renderLog();if(U.view==="home")renderHo
 function endCall(reason){
 if(!R.call)return;
 const c=R.call;const dur=c.phase==="connected"?(now()-c.startedAt)/1000:0;
+if(c.ackTimer){clearTimeout(c.ackTimer);c.ackTimer=null}
 if(reason!=="remote"&&reason!=="rejected")send({t:"hangup",to:c.peer.id,cid:c.id,via:c.via});
 if(c.phase==="connected"){logCall("done",dur);A.bye()}
 else if(reason!=="remote"&&reason!=="rejected"){logCall(reason==="noanswer"?"noanswer":reason==="busy"?"busy":"failed",0)}
@@ -1078,6 +1097,7 @@ renderCall();hello();
 if(reason==="remote")toast(`${nm} が通話を終了しました`,"info");
 }
 function teardown(log){
+if(R.call?.ackTimer){clearTimeout(R.call.ackTimer);R.call.ackTimer=null}
 A.ringStop();R.timers.forEach(clearTimeout);R.timers=[];clearInterval(R.iv);clearInterval(R.statIv);R.iv=R.statIv=null;
  try{R.screenStream?.getTracks().forEach(t=>t.stop())}catch(e){}
  R.screenTrack=null;R.screenStream=null;R.videoSender=null;

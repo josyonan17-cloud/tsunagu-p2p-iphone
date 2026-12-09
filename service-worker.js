@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "tsunagu-p2p-v13";
+const CACHE_NAME = "tsunagu-p2p-v14";
 const APP_URL = new URL("Qwen_html_20261209_g6hhmgutg.html", self.registration.scope);
 const APP_ASSETS = [
   APP_URL.href,
@@ -35,7 +35,10 @@ self.addEventListener("fetch", event => {
         .then(response => {
           if (response.ok) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(APP_URL.href, copy));
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put(request, copy.clone());
+              cache.put(APP_URL.href, copy);
+            });
           }
           return response;
         })

@@ -80,6 +80,14 @@ test("connection diagnostics include the ICE, peer-ack, and data-channel states"
   assert.match(result, /相手確認:未/);
 });
 
+test("ICE configuration includes public TURN fallback endpoints", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /turn:openrelay\.metered\.ca:80/);
+  assert.match(html, /turns:openrelay\.metered\.ca:443/);
+  assert.match(html, /username:"openrelayproject"/);
+  assert.match(html, /credential:"openrelayproject"/);
+});
+
 test("data-channel profile acts as a remote confirmation fallback", () => {
   const onDataFunction = extractFunction("function onData(d){", "\nfunction pushMsg()");
   const call = { peer: { name: "Old", color: "shu" }, localConnected: true };

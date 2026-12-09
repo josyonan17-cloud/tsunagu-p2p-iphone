@@ -80,44 +80,131 @@ test("connection diagnostics include the ICE, peer-ack, and data-channel states"
 
 test("ICE restart uses the renegotiation signal and runs at most once", async () => {
   const restartIce = extractFunction("async function restartIce(){", "\nfunction startConnectionTimeout");
+  const iceHelpers = extractFunction("function sendIceCandidate(candidate,call){", "\nfunction finishCallConnection");
   const sent = [];
   const call = {
     id: "call-id",
-    peer: { id: "remote-id" },
+    peer: { id: "ZZZ-ZZZ" },
     via: "remote",
-    iceRestartAttempted: false
+    iceRestartAttempted: false,
+    iceRestartWaiting: false,
+    holdLocalIce: false,
+    pendingLocalIce: []
   };
+  let context;
   const pc = {
+    signalingState: "stable",
     createOffer: async options => {
       assert.equal(options.iceRestart, true);
       return { type: "offer", sdp: "restart-offer" };
     },
-    setLocalDescription: async description => { pc.localDescription = description; }
+    setLocalDescription: async description => {
+      pc.localDescription = description;
+      pc.signalingState = "have-local-offer";
+      context.sendIceCandidate({ toJSON: () => ({ candidate: "restart-candidate" }) }, call);
+    }
   };
-  const result = await vm.runInNewContext(`${restartIce}; restartIce()`, {
+  context = {
     R: { call, pc },
+    ME: { id: "AAA-AAA" },
     updateConnectionDetails() {},
     send: packet => sent.push(packet),
     console
-  });
+  };
+  const result = await vm.runInNewContext(`${iceHelpers}; ${restartIce}; restartIce()`, context);
 
   assert.equal(result, true);
   assert.equal(call.iceRestartAttempted, true);
   assert.equal(sent[0].t, "screen-offer");
   assert.equal(sent[0].sdp.sdp, "restart-offer");
-  assert.equal(await vm.runInNewContext(`${restartIce}; restartIce()`, {
-    R: { call, pc },
+  assert.equal(sent[1].t, "ice");
+  assert.equal(sent[1].c.candidate, "restart-candidate");
+  assert.equal(call.holdLocalIce, false);
+  assert.equal(call.pendingLocalIce.length, 0);
+  assert.equal(await vm.runInNewContext(`${iceHelpers}; ${restartIce}; restartIce()`, context), false);
+  assert.equal(sent.length, 2);
+});
+
+test("ICE restart waits for an in-progress signaling exchange", async () => {
+  const restartIce = extractFunction("async function restartIce(){", "\nfunction startConnectionTimeout");
+  const call = {
+    id: "call-id",
+    peer: { id: "remote-id" },
+    via: "remote",
+    iceRestartAttempted: false,
+    iceRestartWaiting: false
+  };
+  let offerCount = 0;
+  const result = await vm.runInNewContext(`${restartIce}; restartIce()`, {
+    R: { call, pc: { signalingState: "have-local-offer", createOffer: async () => { offerCount++; } } },
+    ME: { id: "local-id" },
     updateConnectionDetails() {},
-    send: packet => sent.push(packet),
+    send() { throw new Error("An unstable peer must not send an offer"); },
     console
-  }), false);
-  assert.equal(sent.length, 1);
+  });
+
+  assert.equal(result, false);
+  assert.equal(offerCount, 0);
+  assert.equal(call.iceRestartAttempted, false);
+  assert.equal(call.iceRestartWaiting, true);
+});
+
+test("simultaneous ICE restart offers are resolved by the polite peer", async () => {
+  const handleScreenOffer = extractFunction("async function handleScreenOffer(m){", "\nasync function handleScreenAnswer");
+  async function run(localId, remoteId) {
+    const events = [];
+    const sent = [];
+    const call = {
+      id: "call-id",
+      peer: { id: remoteId },
+      via: "remote",
+      iceRestartWaiting: true,
+      restartOfferInProgress: true,
+      restartOfferCancelled: false
+    };
+    const pc = {
+      signalingState: "have-local-offer",
+      localDescription: { type: "offer", sdp: "local" },
+      setLocalDescription: async description => {
+        events.push(description.type);
+        pc.signalingState = description.type === "rollback" ? "stable" : "stable";
+      },
+      setRemoteDescription: async description => {
+        events.push(`remote-${description.type}`);
+        pc.signalingState = "have-remote-offer";
+      },
+      createAnswer: async () => ({ type: "answer", sdp: "answer" })
+    };
+    const context = {
+      R: { call, pc },
+      ME: { id: localId },
+      RTCSessionDescription: function (description) { return description; },
+      flushIce: async () => {},
+      send: packet => sent.push(packet),
+      updateConnectionDetails() {},
+      console,
+      toast: message => { throw new Error(message); }
+    };
+
+    await vm.runInNewContext(`${handleScreenOffer}; handleScreenOffer({cid:"call-id",from:"${remoteId}",sdp:{type:"offer",sdp:"remote"}})`, context);
+    return { events, sent, call };
+  }
+
+  const polite = await run("ZZZ-ZZZ", "AAA-AAA");
+  assert.deepEqual(polite.events, ["rollback", "remote-offer", "answer"]);
+  assert.equal(polite.sent[0].t, "screen-answer");
+  assert.equal(polite.call.restartOfferCancelled, true);
+
+  const impolite = await run("AAA-AAA", "ZZZ-ZZZ");
+  assert.deepEqual(impolite.events, []);
+  assert.equal(impolite.sent.length, 0);
 });
 
 test("ICE candidates are buffered during renegotiation and flushed after the answer", async () => {
   const onIce = extractFunction("async function onIce(m){", "\nfunction recordIceError");
   const recordIceError = extractFunction("function recordIceError(error){", "\nasync function flushIce");
-  const flushIce = extractFunction("async function flushIce(){", "\nfunction finishCallConnection");
+  const flushIce = extractFunction("async function flushIce(){", "\nfunction sendIceCandidate");
+  const candidateMatches = extractFunction("function candidateMatchesRemoteDescription(pc,candidate){", "\nasync function flushIce");
   const added = [];
   const pc = {
     remoteDescription: { type: "answer" },
@@ -128,15 +215,45 @@ test("ICE candidates are buffered during renegotiation and flushed after the ans
     R: { call: { id: "call-id" }, pc, pending: [] },
     RTCIceCandidate: function (candidate) { return candidate; },
     recordIceError: () => {},
+    candidateMatchesRemoteDescription: () => true,
     updateConnectionDetails() {},
     console
   };
-  await vm.runInNewContext(`${onIce}; ${recordIceError}; ${flushIce}; onIce({cid:"call-id",c:{candidate:"candidate"}})`, context);
+  await vm.runInNewContext(`${onIce}; ${recordIceError}; ${candidateMatches}; ${flushIce}; onIce({cid:"call-id",c:{candidate:"candidate"}})`, context);
   assert.equal(context.R.pending.length, 1);
   assert.equal(added.length, 0);
 
   pc.signalingState = "stable";
-  await vm.runInNewContext(`${recordIceError}; ${flushIce}; flushIce()`, context);
+  await vm.runInNewContext(`${recordIceError}; ${candidateMatches}; ${flushIce}; flushIce()`, context);
+  assert.equal(context.R.pending.length, 0);
+  assert.equal(added.length, 1);
+});
+
+test("ICE candidates for a restart wait for its matching remote SDP", async () => {
+  const onIce = extractFunction("async function onIce(m){", "\nfunction recordIceError");
+  const candidateMatches = extractFunction("function candidateMatchesRemoteDescription(pc,candidate){", "\nasync function flushIce");
+  const flushIce = extractFunction("async function flushIce(){", "\nfunction sendIceCandidate");
+  const added = [];
+  const pc = {
+    remoteDescription: { type: "answer", sdp: "a=ice-ufrag:old-remote" },
+    signalingState: "stable",
+    addIceCandidate: async candidate => added.push(candidate)
+  };
+  const context = {
+    R: { call: { id: "call-id" }, pc, pending: [] },
+    RTCIceCandidate: function (candidate) { return candidate; },
+    candidateMatchesRemoteDescription: undefined,
+    recordIceError() {},
+    updateConnectionDetails() {},
+    console
+  };
+  await vm.runInNewContext(`${onIce}; ${candidateMatches}; ${flushIce}; onIce({cid:"call-id",c:{candidate:"candidate",usernameFragment:"new-remote"}})`, context);
+  assert.equal(context.R.pending.length, 1);
+  assert.equal(added.length, 0);
+
+  pc.remoteDescription = { type: "offer", sdp: "a=ice-ufrag:new-remote" };
+  pc.signalingState = "have-remote-offer";
+  await vm.runInNewContext(`${candidateMatches}; ${flushIce}; flushIce()`, context);
   assert.equal(context.R.pending.length, 0);
   assert.equal(added.length, 1);
 });

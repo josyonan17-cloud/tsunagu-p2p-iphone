@@ -880,15 +880,17 @@ const ICE={iceServers:[
 {urls:["stun:stun.cloudflare.com:3478","stun:stun.nextcloud.com:3478"]}
 ],iceCandidatePoolSize:2};
 function makePC(){
-const pc=new RTCPeerConnection(ICE);
-pc.onicecandidate=e=>{if(!e.candidate||!R.call)return;
-send({t:"ice",to:R.call.peer.id,cid:R.call.id,c:e.candidate.toJSON(),via:R.call.via});
+const pc=new RTCPeerConnection(ICE),call=R.call;
+pc.onicecandidate=e=>{if(e.candidate)sendIceCandidate(e.candidate,call);
 };
 pc.oniceconnectionstatechange=()=>{
 updateConnectionDetails();
 if(pc.iceConnectionState==="failed"&&R.call?.phase==="connecting"&&!R.call.iceRestartAttempted)restartIce()
 };
-pc.onsignalingstatechange=updateConnectionDetails;
+pc.onsignalingstatechange=()=>{
+updateConnectionDetails();
+const c=R.call;if(pc.signalingState==="stable"&&c?.phase==="connecting"&&c.iceRestartWaiting&&!c.iceRestartAttempted)restartIce()
+};
 pc.onicecandidateerror=e=>{if(R.call)R.call.iceError=`ICE ${e.errorCode||""} ${e.errorText||""}`.trim();updateConnectionDetails()};
 pc.ontrack=e=>{
  if(e.track.kind==="video"){const v=$("#remoteVideo");if(v){v.srcObject=e.streams[0]||new MediaStream([e.track]);v.hidden=false}return}
@@ -912,7 +914,8 @@ finishCallConnection()
 }
 else if(s==="failed"&&R.call?.phase==="connecting"){if(!R.call.iceRestartAttempted)restartIce()}
 else if(s==="failed"&&R.call){R.call.netDebug=connectionDetails();toast(`接続できませんでした。${R.call.netDebug}`,"danger");A.fail();endCall("failed")}
-else if(s==="disconnected"){if(R.call&&R.call.phase==="connected"){R.call.dcAt=now();
+else if(s==="disconnected"){if(R.call?.phase==="connecting"&&!R.call.iceRestartAttempted)scheduleIceRestart();
+if(R.call&&R.call.phase==="connected"){R.call.dcAt=now();
 R.timers.push(setTimeout(()=>{if(R.call&&pc.connectionState==="disconnected"){toast("接続が切れました","warn");endCall("lost")}},5000))}}
 };
 pc.ondatachannel=e=>setupDC(e.channel);
@@ -929,7 +932,7 @@ const pcState={new:"準備中",connecting:"接続中",connected:"接続済み",d
 const iceState={new:"準備中",checking:"経路確認中",connected:"経路確立",completed:"経路確立",disconnected:"経路切断",failed:"経路失敗",closed:"終了"};
 const signalState={stable:"安定", "have-local-offer":"応答待ち", "have-remote-offer":"応答処理中",closed:"終了"};
 const dataState={connecting:"接続中",open:"接続済み",closing:"終了中",closed:"未接続"};
-return`通話回線:${pcState[pc.connectionState]||"不明"} / ネット経路:${iceState[pc.iceConnectionState]||"不明"} / 信号:${signalState[pc.signalingState]||"不明"} / 文字:${dataState[R.dc?.readyState]||"未作成"} / 相手確認:${c?.remoteConnected?"済":"未"}${c?.iceRestartAttempted?" / 経路を再試行済":""}${c?.iceError?` / ${c.iceError}`:""}`}
+return`通話回線:${pcState[pc.connectionState]||"不明"} / ネット経路:${iceState[pc.iceConnectionState]||"不明"} / 信号:${signalState[pc.signalingState]||"不明"} / 文字:${dataState[R.dc?.readyState]||"未作成"} / 相手確認:${c?.remoteConnected?"済":"未"}${c?.iceRestartAttempted?" / 経路を再試行済":""}${c?.iceRestartWaiting?" / 再接続の順番待ち":""}${c?.iceError?` / ${c.iceError}`:""}`}
 function updateConnectionDetails(){const el=$("#callNet");if(el)el.textContent=connectionDetails()}
 function onData(d){
 if(d.t==="msg"){R.msgs.push({side:"them",name:R.call?R.call.peer.name:"相手",text:d.text,ts:d.ts||now()});A.msgIn();vib(8);pushMsg();}
@@ -949,7 +952,7 @@ R.msgs.push({side:"me",name:ME.name,text:t,ts:now()});pushMsg();A.blip();dcSend(
 /* ===================== call flow ===================== */
 function newCall(peerObj,dir,via){
 return{id:uid(),peer:{id:peerObj.id,name:peerObj.name,color:peerObj.color},dir,via,phase:dir==="out"?"dialing":"incoming",
-startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false,ackTimer:null,iceRestartAttempted:false}}
+startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false,ackTimer:null,iceRestartAttempted:false,iceRestartWaiting:false,holdLocalIce:false,pendingLocalIce:[],restartOfferInProgress:false,restartOfferCancelled:false,iceRestartTimer:null}}
 async function startCall(id){
 if(R.call){toast("すでに通話中です","warn");return}
 const p=livePeer(id)||peer(id);
@@ -1017,24 +1020,54 @@ try{await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));R.call.pha
 catch(e){toast("接続の確立に失敗しました","danger");endCall("failed")}}
 async function handleScreenOffer(m){
  if(!R.call||R.call.id!==m.cid||!R.pc)return;
+ const call=R.call,pc=R.pc,collision=pc.signalingState!=="stable"||call.restartOfferInProgress;
+ if(collision&&ME.id<m.from)return;
  try{
-  await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));await flushIce();
-  const answer=await R.pc.createAnswer();await R.pc.setLocalDescription(answer);
+  if(collision){
+   if(call.restartOfferInProgress)call.restartOfferCancelled=true;
+   if(pc.signalingState==="have-local-offer")await pc.setLocalDescription({type:"rollback"});
+   else if(pc.signalingState!=="stable")return;
+    call.holdLocalIce=false;call.pendingLocalIce=[];
+  }
+  call.iceRestartWaiting=false;
+  await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));await flushIce();
+  const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
   await flushIce();
-  send({t:"screen-answer",to:m.from,cid:m.cid,sdp:R.pc.localDescription,via:R.call.via});
- }catch(e){toast("画面共有の接続に失敗しました","danger")}
+  send({t:"screen-answer",to:m.from,cid:m.cid,sdp:pc.localDescription,via:call.via});
+ }catch(e){console.error("接続経路の再交渉に失敗しました",e);if(R.call)R.call.iceError=e?.name||"再交渉エラー";updateConnectionDetails();toast("接続経路の再交渉に失敗しました","danger")}
 }
 async function handleScreenAnswer(m){
  if(!R.call||R.call.id!==m.cid||!R.pc)return;
- try{await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));await flushIce()}catch(e){toast("画面共有の応答に失敗しました","danger")}
+ try{await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));await flushIce()}catch(e){console.error("接続経路の応答を処理できませんでした",e);if(R.call)R.call.iceError=e?.name||"応答エラー";updateConnectionDetails();toast("接続経路の応答に失敗しました","danger")}
 }
 async function onIce(m){
 if(!R.call||R.call.id!==m.cid)return;
 const c=new RTCIceCandidate(m.c);
-if(R.pc&&R.pc.remoteDescription&&R.pc.signalingState==="stable"){try{await R.pc.addIceCandidate(c)}catch(e){recordIceError(e)}}
+if(R.pc&&R.pc.remoteDescription&&R.pc.signalingState==="stable"&&candidateMatchesRemoteDescription(R.pc,c)){try{await R.pc.addIceCandidate(c)}catch(e){recordIceError(e)}}
 else R.pending.push(c)}
 function recordIceError(error){console.warn("ICE候補を追加できませんでした",error);if(R.call)R.call.iceError=error?.name||"候補エラー";updateConnectionDetails()}
-async function flushIce(){const pending=R.pending.splice(0);for(const c of pending){try{await R.pc.addIceCandidate(c)}catch(error){recordIceError(error)}}}
+function candidateMatchesRemoteDescription(pc,candidate){
+const sdp=pc.remoteDescription?.sdp||"",ufrags=(sdp.match(/^a=ice-ufrag:.+$/gm)||[]).map(line=>line.slice(12).trim());
+const candidateUfrag=candidate.usernameFragment||((candidate.candidate||"").match(/(?:^|\s)ufrag\s+([^\s]+)/)||[])[1];
+return!candidateUfrag||!ufrags.length||ufrags.includes(candidateUfrag)}
+async function flushIce(){
+const pending=R.pending.splice(0),pc=R.pc;
+for(const c of pending){
+if(!pc?.remoteDescription){R.pending.push(c);continue}
+if(!candidateMatchesRemoteDescription(pc,c)){if(pc.signalingState!=="stable")R.pending.push(c);continue}
+try{await pc.addIceCandidate(c)}catch(error){recordIceError(error)}
+}}
+function sendIceCandidate(candidate,call){
+if(!call||R.call!==call)return;
+const value=candidate.toJSON();
+if(call.holdLocalIce){call.pendingLocalIce.push(value);return}
+send({t:"ice",to:call.peer.id,cid:call.id,c:value,via:call.via})}
+function flushLocalIce(call){
+if(!call)return;
+call.holdLocalIce=false;
+const pending=call.pendingLocalIce.splice(0);
+if(R.call!==call)return;
+for(const candidate of pending)send({t:"ice",to:call.peer.id,cid:call.id,c:candidate,via:call.via})}
 function finishCallConnection(){
 if(R.call&&R.pc?.connectionState==="connected"&&R.call.localConnected&&R.call.remoteConnected&&R.call.phase!=="connected")onConnected()}
 function sendConnectionAck(){
@@ -1044,10 +1077,20 @@ if(c.remoteConnected||c.ackTimer)return;
 c.ackTimer=setTimeout(()=>{if(R.call!==c)return;c.ackTimer=null;if(c.phase==="connecting"&&!c.remoteConnected)sendConnectionAck()},1500)}
 async function restartIce(){
 const c=R.call,pc=R.pc;if(!c||!pc||c.via==="manual"||c.iceRestartAttempted)return false;
-c.iceRestartAttempted=true;updateConnectionDetails();
-try{const offer=await pc.createOffer({iceRestart:true});await pc.setLocalDescription(offer);
-send({t:"screen-offer",to:c.peer.id,cid:c.id,sdp:pc.localDescription,via:c.via});return true}
-catch(error){console.error("ICE経路の再試行に失敗しました",error);c.iceError="再試行を開始できません";updateConnectionDetails();return false}}
+if(!ME?.id||pc.signalingState!=="stable"){c.iceRestartWaiting=true;updateConnectionDetails();return false}
+c.iceRestartWaiting=false;c.iceRestartAttempted=true;c.restartOfferInProgress=true;c.restartOfferCancelled=false;updateConnectionDetails();
+try{const offer=await pc.createOffer({iceRestart:true});
+if(R.call!==c||c.restartOfferCancelled||pc.signalingState!=="stable"){c.holdLocalIce=false;c.pendingLocalIce=[];return false}
+ c.holdLocalIce=true;
+await pc.setLocalDescription(offer);
+if(R.call!==c||c.restartOfferCancelled||pc.signalingState!=="have-local-offer"){c.holdLocalIce=false;c.pendingLocalIce=[];return false}
+send({t:"screen-offer",to:c.peer.id,cid:c.id,sdp:pc.localDescription,via:c.via});flushLocalIce(c);return true}
+catch(error){c.holdLocalIce=false;c.pendingLocalIce=[];console.error("ICE経路の再試行に失敗しました",error);c.iceError="再試行を開始できません";updateConnectionDetails();return false}
+finally{c.restartOfferInProgress=false}}
+function scheduleIceRestart(){
+const c=R.call;if(!c||c.iceRestartAttempted||c.iceRestartTimer)return;
+c.iceRestartTimer=setTimeout(()=>{c.iceRestartTimer=null;if(R.call===c&&c.phase==="connecting"&&R.pc?.iceConnectionState==="disconnected")restartIce()},3000);
+R.timers.push(c.iceRestartTimer)}
 function startConnectionTimeout(){
 const cid=R.call?.id;if(!cid)return;
 R.timers.push(setTimeout(()=>{if(R.call?.id===cid&&R.call.phase==="connecting"){R.call.netDebug=connectionDetails();toast(`接続を確認できませんでした。${R.call.netDebug}`,"warn");endCall("failed")}},25000))}

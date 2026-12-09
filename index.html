@@ -398,6 +398,9 @@ body.ready .rv{opacity:1;transform:none}
 @keyframes br{50%{transform:scale(1.06);opacity:.6}}
 .cname{font-family:var(--font-disp);font-size:25px;font-weight:700;letter-spacing:.08em;word-break:break-word}
 .csub{font-size:12px;color:var(--faint);margin-top:4px;display:flex;gap:7px;justify-content:center;flex-wrap:wrap;align-items:center}
+.infinity-runner{width:94px;height:38px;margin:7px auto 1px;display:block;overflow:visible;filter:drop-shadow(0 0 8px rgba(46,230,168,.28))}
+.infinity-runner .track{fill:none;stroke:var(--line2);stroke-width:2.4;stroke-linecap:round}
+.infinity-runner .light{fill:#ffffff;stroke:#c9ef70;stroke-width:1.2;filter:drop-shadow(0 0 4px rgba(201,239,112,.95))}
 .timer{font-family:var(--font-mono);font-size:40px;font-weight:600;color:var(--jade);text-shadow:0 0 24px rgba(46,230,168,.4);margin:8px 0 2px;line-height:1.2}
 .meters{width:100%;margin-top:12px;display:flex;flex-direction:column;gap:9px}
 .meter{display:flex;align-items:center;gap:10px}
@@ -515,6 +518,73 @@ body.ready .rv{opacity:1;transform:none}
 }
 @media(max-width:390px){.brand-name{font-size:17px}.p2p-chip{display:none}.ibtn{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.big .ring{display:none}}
+
+/* ===================== selectable UI themes ===================== */
+body[data-theme="editorial"]{
+  --ink:#f4f5ef;--ink2:#ebece4;--surface:#ffffff;--surface2:#f2f1e8;--surface3:#e6e7de;
+  --line:rgba(35,38,30,.10);--line2:rgba(35,38,30,.18);--text:#171811;--muted:#62665b;--faint:#8a8d82;
+  --grad:linear-gradient(135deg,#ded8ff,#9c91ec);--shadow:0 18px 50px -24px rgba(44,47,36,.22)
+}
+body[data-theme="nocturne"]{
+  --ink:#101319;--ink2:#171c22;--surface:#1a2026;--surface2:#20272e;--surface3:#293139;
+  --line:rgba(143,229,202,.10);--line2:rgba(143,229,202,.20);--text:#edf1ed;--muted:#adbab3;--faint:#82938b;
+  --grad:linear-gradient(135deg,#8fe5ca,#69c1af);--shadow:0 24px 70px -30px rgba(0,0,0,.9)
+}
+body[data-theme="soft"]{
+  --ink:#f6f0e8;--ink2:#fffaf3;--surface:#fffdf8;--surface2:#f5eadc;--surface3:#eadbc9;
+  --line:rgba(93,67,48,.11);--line2:rgba(93,67,48,.20);--text:#382a21;--muted:#756458;--faint:#9a8879;
+  --grad:linear-gradient(135deg,#ff8065,#ffb15f);--shadow:0 18px 48px -26px rgba(133,77,47,.30)
+}
+body[data-theme="precision"]{
+  --ink:#eef0f7;--ink2:#f8f8fd;--surface:#ffffff;--surface2:#eeecff;--surface3:#e1def7;
+  --line:rgba(76,66,155,.10);--line2:rgba(76,66,155,.20);--text:#252434;--muted:#68697a;--faint:#9495a4;
+  --grad:linear-gradient(135deg,#6759dd,#9786ef);--shadow:0 20px 58px -28px rgba(85,73,166,.28)
+}
+body[data-theme="focus"]{
+  --ink:#0f1714;--ink2:#18221d;--surface:#1a2620;--surface2:#223129;--surface3:#293a32;
+  --line:rgba(201,239,112,.10);--line2:rgba(201,239,112,.20);--text:#edf4ef;--muted:#abb9ae;--faint:#82958a;
+  --grad:linear-gradient(135deg,#c9ef70,#77d1b5);--shadow:0 24px 70px -32px rgba(0,0,0,.82)
+}
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.theme-card{border:1px solid var(--line);border-radius:16px;padding:10px;cursor:pointer;background:var(--ink2);text-align:left;min-height:96px;display:grid;grid-template-rows:42px auto}
+.theme-card.on{border-color:color-mix(in srgb,var(--jade) 62%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--jade) 12%,transparent)}
+.theme-card .preview{border-radius:10px;border:1px solid var(--line);position:relative;overflow:hidden}
+.theme-card[data-theme-id="classic"] .preview{background:linear-gradient(135deg,#120d18,#332342)}
+.theme-card[data-theme-id="editorial"] .preview{background:linear-gradient(135deg,#f4f5ef 0 55%,#ded8ff 55%)}
+.theme-card[data-theme-id="nocturne"] .preview{background:linear-gradient(135deg,#101319,#1f2926)}
+.theme-card[data-theme-id="soft"] .preview{background:linear-gradient(135deg,#f6f0e8,#ff8065)}
+.theme-card[data-theme-id="precision"] .preview{background:linear-gradient(135deg,#eef0f7,#6759dd)}
+.theme-card[data-theme-id="focus"] .preview{background:linear-gradient(135deg,#0f1714,#c9ef70)}
+.theme-card .preview i{position:absolute;left:8px;bottom:8px;width:19px;height:19px;border-radius:50%;background:rgba(255,255,255,.82)}
+.theme-card b{display:block;font-size:12px;margin-top:7px}.theme-card small{display:block;font-size:9px;color:var(--faint);margin-top:2px}
+
+body[data-theme="editorial"] .grid{grid-template-columns:minmax(260px,.72fr) minmax(420px,1.45fr) minmax(260px,.72fr)}
+body[data-theme="editorial"] .card{border-radius:8px}
+body[data-theme="editorial"] .vtitle{font-family:var(--font-disp);letter-spacing:.16em}
+
+body[data-theme="nocturne"] .grid{grid-template-columns:230px minmax(520px,1fr) 300px}
+body[data-theme="nocturne"] .card{border-radius:28px}
+body[data-theme="nocturne"] .hd{background:rgba(16,19,25,.88);border-bottom-color:rgba(143,229,202,.10)}
+body[data-theme="nocturne"] .stage{overflow:hidden}
+body[data-theme="nocturne"] .stage::before{background:radial-gradient(circle at 50 50%,rgba(143,229,202,.10),transparent 62%)}
+body[data-theme="nocturne"] .core{border-radius:32px}
+
+body[data-theme="soft"] .grid{grid-template-columns:280px minmax(420px,1.2fr) 290px}
+body[data-theme="soft"] .card{border-radius:30px}
+body[data-theme="soft"] .pitem,.theme-card{border-radius:22px}
+body[data-theme="soft"] .inp,.theme-card,.btn{border-radius:18px}
+
+body[data-theme="precision"] .app{max-width:1500px}
+body[data-theme="precision"] .grid{grid-template-columns:320px minmax(360px,1fr) 350px}
+body[data-theme="precision"] .card{border-radius:12px}
+body[data-theme="precision"] .hd-in{border-left:1px solid var(--line);border-right:1px solid var(--line)}
+body[data-theme="precision"] .tab.active::after{height:3px;border-radius:0}
+
+body[data-theme="focus"] .app{max-width:none}
+body[data-theme="focus"] .grid{grid-template-columns:minmax(220px,280px) minmax(0,1fr) minmax(260px,320px)}
+body[data-theme="focus"] .card{border-radius:16px}
+body[data-theme="focus"] .station{position:sticky;top:calc(var(--hd) + 16px)}
+body[data-theme="focus"] .col:last-child{position:sticky;top:calc(var(--hd) + 16px)}
 </style>
 </head>
 <body>
@@ -541,6 +611,7 @@ body.ready .rv{opacity:1;transform:none}
 <div class="hd-act">
 <button class="me-chip" id="meChip" data-a="profile" title="自分のプロフィール"></button>
 <button class="sound-pill" id="soundBtn" data-a="sound" aria-pressed="true"></button>
+<button class="ibtn" data-a="themes" aria-label="デザインを変更" title="デザインを変更"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 1 0 10 10c0-1.1-.9-2-2-2h-1.8c-.7 0-1.2-.5-1.2-1.2 0-.3.1-.6.3-.8A2 2 0 0 0 14.9 4.6L12 2z"/></svg></button>
 <button class="ibtn" data-a="settings" aria-label="設定" title="設定"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
 </div></div></header>
 
@@ -629,7 +700,7 @@ return`<span class="av ${size}" style="--av:${c.c};--av2:${c.c2}"><span>${esc(in
 const LSK="tsunagu.p2p.v1";
 const SEAT_KEY="tsunagu.seat.v2";
 const SIGNAL_URL="wss://tsunagu-signaling.qrothtein.workers.dev/ws";
-const DEF={sound:true,volume:.85,micGain:1,ns:true,ec:true,agc:true,monitor:false,fx:.7,vibrate:true,micId:"",sinkId:""};
+const DEF={sound:true,volume:.85,micGain:1,ns:true,ec:true,agc:true,monitor:false,fx:.7,vibrate:true,micId:"",sinkId:"",theme:"classic"};
 let S={peers:[],log:[],targetId:null,prefs:{...DEF},views:[],lastName:""};
 try{const raw=localStorage.getItem(LSK);if(raw){const d=JSON.parse(raw);S={peers:d.peers||[],log:d.log||[],targetId:d.targetId||null,prefs:{...DEF,...(d.prefs||{})},views:d.views||[],lastName:d.lastName||""}}}catch(e){}
 let ME=null;
@@ -1546,6 +1617,14 @@ wrap.innerHTML=`
   <div class="csub"><span class="chip tint" style="--rc:${PAL[p.color]?.c||"#ff5a3c"}">${esc(p.id==="pending"?"招待中":p.id)}</span>
     <span class="chip ${c.mode==="text"?"warn":"ok"}">${c.mode==="text"?"文字のみ":"音声＋文字"}</span>
     ${connected?`<span class="chip ${qchip}" id="qBadge"><i class="dot"></i>${R.quality}</span>`:""}</div>
+  <svg class="infinity-runner" viewBox="0 0 94 38" aria-label="通話接続中の無限アイコン" role="img">
+    <path class="track" d="M47 19 C34 5 21 5 12 19 C21 33 34 33 47 19 C60 5 73 5 82 19 C73 33 60 33 47 19Z"/>
+    ${REDUCED?'<circle class="light" cx="47" cy="19" r="3.2"/>':`<circle class="light" r="3.2" cx="0" cy="0">
+      <animateMotion dur="6s" repeatCount="indefinite" rotate="auto" calcMode="linear"
+        keyTimes="0;.28;.48;.68;.84;1" keyPoints="0;.05;.18;.42;.68;1"
+        path="M47 19 C34 5 21 5 12 19 C21 33 34 33 47 19 C60 5 73 5 82 19 C73 33 60 33 47 19Z"/>
+    </circle>`}
+  </svg>
   ${connected?`<div class="timer" id="callTimer">${fmtT((now()-c.startedAt)/1000)}</div>`
    :c.phase==="ended"?`<div class="timer" style="color:var(--amber)">${fmtT(dur)}</div><p class="muted" style="font-size:13px;margin-top:6px">${c.endReason==="remote"?"相手が終了しました":c.endReason==="local"?"通話を終了しました":"接続は完了しませんでした"}</p>${c.netDebug?`<p class="hint" style="margin-top:8px">${esc(c.netDebug)}</p>`:""}`
    :`<p class="muted" style="font-size:13px;margin-top:12px;max-width:340px;line-height:1.7">${c.phase==="ringing"?"相手の端末を鳴らしています。応答を待っています…":c.phase==="waiting"?"招待コードを送り、応答コードを待ちています。":"直接の経路を探しています…"}</p>`}
@@ -1675,6 +1754,30 @@ else{d.innerHTML=head("設定")+`<div class="db">
 <button class="btn dgr blk" data-a="reset-open">${icon("trash",15)} すべて消去</button></div>
 <div class="notice">${icon("shield",15,2)}<span>接続は WebRTC による端末間の直接通信です。相手の探索に公開STUNサーバーを使いますが、内容を経由することはありません。</span></div>
 </div>`}}
+const UI_THEMES={
+classic:{name:"クラシック",note:"現在の暖色・光の表現"},
+editorial:{name:"Editorial",note:"余白とタイポグラフィを活かす左右構成"},
+nocturne:{name:"Nocturne",note:"通話ステージを主役にしたダーク構造"},
+soft:{name:"Soft",note:"丸いカードと温かみのある日常構成"},
+precision:{name:"Precision",note:"タブと統計を軸にした情報設計"},
+focus:{name:"Focus",note:"チームボードと集中カードのワークスペース"}
+};
+function applyTheme(theme){
+const id=UI_THEMES[theme]?theme:"classic";
+S.prefs.theme=id;
+document.body.dataset.theme=id;
+persist();
+const meta=document.querySelector('meta[name="theme-color"]');
+if(meta)meta.setAttribute("content",id==="editorial"?"#f4f5ef":id==="soft"?"#f6f0e8":id==="precision"?"#eef0f7":id==="nocturne"||id==="focus"?"#101319":"#120d18");
+if(U.modal?.kind==="themes")renderModal();
+}
+function renderThemeModal(){
+const current=S.prefs.theme||"classic";
+return`<div class="theme-grid">${Object.entries(UI_THEMES).map(([id,t])=>`
+<button type="button" class="theme-card ${current===id?"on":""}" data-a="theme-select" data-theme="${id}" data-theme-id="${id}">
+<span class="preview"><i></i></span><span><b>${esc(t.name)}</b><small>${esc(t.note)}</small></span>
+</button>`).join("")}</div>`;
+}
 function openModal(kind,id){U.lastFocus=document.activeElement;U.modal={kind,id};renderModal();$("#mwrap").classList.add("on");lock();A.tap();
 setTimeout(()=>{const f=$("#modal [autofocus]")||$("#modal input");f?.focus()},300)}
 function closeModal(){U.modal=null;$("#mwrap").classList.remove("on");lock();try{U.lastFocus?.focus()}catch(e){}}
@@ -1708,6 +1811,9 @@ b.innerHTML=head("ビューを保存")+`<form data-f="view"><div class="mb">
 <div class="fld"><label class="fl">条件</label><div style="display:flex;gap:7px;flex-wrap:wrap"><span class="chip">${U.rel==="all"?"すべて":RELK[U.rel]}</span><span class="chip">${{manual:"登録順",online:"オンライン優先",name:"名前順",calls:"よく話す順",recent:"最近"}[U.sort]}</span>${U.q.trim()?`<span class="chip">「${esc(U.q)}」</span>`:""}</div></div>
 <div class="fld" id="fVName"><label class="fl">ビュー名<span class="rq">*</span></label><input class="inp" id="vName" maxlength="14" placeholder="例：オンラインの友人" autofocus><div class="fe">名前を入力してください</div></div>
 </div><div class="mf"><button type="button" class="btn soft" data-a="modal-close">キャンセル</button><button class="btn pri" type="submit">${icon("bookmark",15)} 保存</button></div></form>`}
+else if(U.modal.kind==="themes"){
+b.innerHTML=head("デザインを変更")+`<div class="mb"><p class="muted" style="font-size:13px;margin-bottom:14px">レイアウトと配色を切り替えます。選択はこの端末に保存されます。</p>${renderThemeModal()}</div>
+<div class="mf"><button type="button" class="btn pri" data-a="modal-close">${icon("check",15)} 完了</button></div>`}
 else if(U.modal.kind==="reset"){
 b.innerHTML=head("すべて消去")+`<div class="mb"><p class="muted" style="font-size:13.5px">連絡先・履歴・ビュー・設定をすべて削除します。この操作は取り消せません。</p></div>
 <div class="mf"><button class="btn soft" data-a="modal-close">キャンセル</button><button class="btn dgr" data-a="reset-do">${icon("trash",15)} 消去する</button></div>`}}
@@ -1723,6 +1829,8 @@ case"noop":break;
 case"nav":nav(el.dataset.v);A.tap();break;
 case"sound":S.prefs.sound=!S.prefs.sound;persist();A.ensure();A.apply();updateSound();if(S.prefs.sound)A.blip();toast(S.prefs.sound?"音をオンにしました":"ミュートしました",S.prefs.sound?"ok":"info");if(R.call)renderCall();break;
 case"profile":openModal("profile");break;
+case"themes":openModal("themes");break;
+case"theme-select":applyTheme(el.dataset.theme);toast(`${UI_THEMES[el.dataset.theme].name} を適用しました`,"ok");break;
 case"add-peer":openModal("add-peer");break;
 case"settings":openDrawer("settings");break;
 case"newwin":{const u=location.href.split("#")[0];const w=window.open(u+"#link","_blank","noopener");if(!w)toast("ポップアップがブロックされました。許可してください","warn");else toast("別のウィンドウを開きました。数秒でレーダーに現れます","info");break}
@@ -1856,11 +1964,12 @@ function dl(n,t,ty){const b=new Blob([t],{type:ty}),u=URL.createObjectURL(b),a=d
 
 /* ===================== boot ===================== */
 function boot(){
-updateMe();updateSound();initBus();listDevices();
+applyTheme(S.prefs.theme||"classic");updateMe();updateSound();initBus();listDevices();
 go(location.hash.slice(1)||"home");
 raf=requestAnimationFrame(loop);
 requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("ready")));
 if(!S.peers.length)setTimeout(()=>toast("連絡先がありません。「連絡先」から手動登録するか、通話後に自動登録できます","info"),900)}
+applyTheme(S.prefs.theme||"classic");
 initBg();
 if(!ME){openModal("profile");updateSound();go("home");raf=requestAnimationFrame(loop);
 requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("ready")))}

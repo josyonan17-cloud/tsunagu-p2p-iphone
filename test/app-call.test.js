@@ -85,6 +85,24 @@ test("incoming call preserves the caller's call ID for the answer and ICE", asyn
   assert.equal(context.R.call.remoteOffer.sdp, "offer");
 });
 
+test("call screen includes an accelerating infinity light icon", () => {
+  const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
+  assert.match(html, /class="infinity-runner"/);
+  assert.match(html, /keyTimes="0;.28;.48;.68;.84;1"/);
+  assert.match(html, /repeatCount="indefinite"/);
+});
+
+test("design menu contains classic and five structural themes", () => {
+  const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
+  assert.match(html, /data-a="themes"/);
+  assert.match(html, /classic:\{name:"クラシック"/);
+  assert.match(html, /editorial:\{name:"Editorial"/);
+  assert.match(html, /nocturne:\{name:"Nocturne"/);
+  assert.match(html, /soft:\{name:"Soft"/);
+  assert.match(html, /precision:\{name:"Precision"/);
+  assert.match(html, /focus:\{name:"Focus"/);
+});
+
 test("connection diagnostics include the ICE, peer-ack, and data-channel states", () => {
   const describeConnection = extractFunction("function connectionDetails(){", "\nfunction updateConnectionDetails");
   const result = vm.runInNewContext(`${describeConnection}; connectionDetails()`, {

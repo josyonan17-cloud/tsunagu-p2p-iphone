@@ -85,6 +85,15 @@ test("incoming call preserves the caller's call ID for the answer and ICE", asyn
   assert.equal(context.R.call.remoteOffer.sdp, "offer");
 });
 
+test("call signaling does not wait for ICE gathering or microphone permission delays", () => {
+  const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
+  const startCall = extractFunction("async function startCall(id){", "\nasync function onOffer");
+  const acceptCall = extractFunction("async function acceptCall(){", "\nfunction rejectCall");
+  assert.doesNotMatch(startCall, /await waitIce\(R\.pc\)/);
+  assert.doesNotMatch(acceptCall, /await waitIce\(pc\)/);
+  assert.match(acceptCall, /setTimeout\(\(\)=>resolve\(null\),300\)/);
+});
+
 test("call screen includes an accelerating infinity light icon", () => {
   const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
   assert.match(html, /class="infinity-runner"/);

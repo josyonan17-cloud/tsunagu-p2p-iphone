@@ -1050,7 +1050,6 @@ if(R.micTrack)try{await R.sender.replaceTrack(R.micTrack)}catch(e){}
 setupDC(R.pc.createDataChannel("tsunagu",{ordered:true}));
 try{
 const of=await R.pc.createOffer();await R.pc.setLocalDescription(of);
-await waitIce(R.pc);
 send({t:"offer",to:id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode,via:R.call.via});
 R.call.phase="ringing";renderCall();A.ringStart("out");
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="ringing"){send({t:"cancel",to:id,cid:R.call.id});A.ringStop();toast("応答がありませんでした","warn");endCall("noanswer")}},32000));
@@ -1069,7 +1068,7 @@ A.ringStop();A.ensure();$("#incoming").classList.remove("on");
 call.phase="connecting";openCall();renderCall();
 hello();
 const mediaTask=ensureMedia();let mediaTimer;
-const ok=await Promise.race([mediaTask,new Promise(resolve=>{mediaTimer=setTimeout(()=>resolve(null),1200)})]);
+const ok=await Promise.race([mediaTask,new Promise(resolve=>{mediaTimer=setTimeout(()=>resolve(null),300)})]);
 clearTimeout(mediaTimer);
 if(R.call!==call)return;
 if(ok===false&&call.mode==="audio")call.mode="text";
@@ -1083,7 +1082,6 @@ if(tr){R.sender=tr.sender;tr.direction="sendrecv"}
 await flushIce();
 const an=await pc.createAnswer();await pc.setLocalDescription(an);
 if(R.call!==call){pc.close();return}
-await waitIce(pc);
 await flushIce();
 send({t:"answer",to:call.peer.id,cid:call.id,sdp:pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},via:call.via});
 startConnectionTimeout();

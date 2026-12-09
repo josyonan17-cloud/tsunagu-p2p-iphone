@@ -641,7 +641,7 @@ const RELC={friend:"#4dc3ff",family:"#ffb347",work:"#9d7bff",other:"#2ee6a8"};
 
 let saveT=null;
 const persist=()=>{clearTimeout(saveT);saveT=setTimeout(flush,200)};
-function flush(){try{localStorage.setItem(LSK,JSON.stringify({peers:S.peers,log:S.log,targetId:S.targetId,prefs:S.prefs,views:S.views,lastName:ME?ME.name:S.lastName}))}catch(e){}}
+function flush(){try{localStorage.setItem(LSK,JSON.stringify({peers:S.peers,log:S.log,targetId:S.targetId,prefs:S.prefs,views:S.views,lastName:ME?ME.name:S.lastName}));return true}catch(e){console.error("ツナグのデータを保存できませんでした",e);return false}}
 function saveSeat(){try{sessionStorage.setItem("tsunagu.seat",JSON.stringify(ME))}catch(e){}}
 const peer=id=>S.peers.find(p=>p.id===id);
 const livePeer=id=>R.live.get(id);
@@ -1261,7 +1261,7 @@ return a}
 function renderPeople(){
 $("#v-people").innerHTML=`
 <div class="vhead"><div><h2 class="vtitle">連絡先 <span class="cnt" id="pCount"></span></h2><p class="vdesc">接続した相手は自動でここに保存されます。★ を付けた相手に、大きなボタンがつながります。</p></div>
-<button class="btn pri" data-a="newwin">${icon("win",15)} 相手を増やす</button></div>
+<button class="btn pri" data-a="add-peer">${icon("users",15)} 連絡先を追加</button></div>
 <div class="card tools"><div class="trow">
 <div class="sb">${icon("search",16)}<input class="inp" data-i="q" type="search" placeholder="名前・ID・メモで検索" value="${esc(U.q)}"></div>
 <select class="sel" data-c="sort"><option value="manual" ${U.sort==="manual"?"selected":""}>登録順（手動）</option><option value="online" ${U.sort==="online"?"selected":""}>オンライン優先</option><option value="name" ${U.sort==="name"?"selected":""}>名前順</option><option value="calls" ${U.sort==="calls"?"selected":""}>よく話す順</option><option value="recent" ${U.sort==="recent"?"selected":""}>最近話した順</option></select>
@@ -1496,11 +1496,18 @@ function renderModal(){if(!U.modal)return;const b=$("#modal");
 const head=t=>`<div class="mh"><b>${t}</b><button class="ibtn" data-a="modal-close">${icon("x",16,2.2)}</button></div>`;
 if(U.modal.kind==="profile"){
 b.innerHTML=head(ME?"プロフィール":"はじめましょう")+`<form data-f="profile"><div class="mb">
-<p class="muted" style="font-size:13px;margin-bottom:14px">このアプリを開いている人に、この名前と色が表示されます。プリセットの連絡先はありません。接続した相手だけが登録されます。</p>
+<p class="muted" style="font-size:13px;margin-bottom:14px">このアプリを開いている人に、この名前と色が表示されます。通話した相手は自動で連絡先に登録され、必要なら連絡先画面から手動で追加できます。</p>
 <div class="fld" id="fName"><label class="fl">表示名<span class="rq">*</span></label><input class="inp" id="pName" maxlength="18" value="${esc(ME?ME.name:(S.lastName||""))}" placeholder="例：たかし" autofocus><div class="fe">名前を入力してください</div></div>
 <div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${(ME?ME.color:"shu")===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}"><input type="radio" name="pcolor" value="${k}" data-c="pcolor" ${(ME?ME.color:"shu")===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
 ${ME?`<div class="irow"><span class="im"><span class="ik">YOUR ID（このウィンドウ）</span><span class="iv mono">${esc(ME.id)}</span></span></div>`:""}
 </div><div class="mf">${ME?'<button type="button" class="btn soft" data-a="modal-close">キャンセル</button>':""}<button class="btn pri" type="submit">${icon("check",15,2.4)} ${ME?"保存":"はじめる"}</button></div></form>`}
+else if(U.modal.kind==="add-peer"){
+b.innerHTML=head("連絡先を追加")+`<form data-f="add-peer"><div class="mb">
+<p class="muted" style="font-size:13px;margin-bottom:14px">相手のプロフィールに表示されている名前とIDを入力してください。連絡先はこの端末のブラウザーに保存されます。IDだけでは通話を開始できず、離れた相手とは通話のたびに招待コードを交換する必要があります。</p>
+<div class="fld" id="fNewPeerName"><label class="fl">名前<span class="rq">*</span></label><input class="inp" id="newPeerName" maxlength="18" placeholder="例：たかし" autofocus><div class="fe">名前を入力してください</div></div>
+<div class="fld" id="fNewPeerId"><label class="fl">相手のID<span class="rq">*</span></label><input class="inp mono" id="newPeerId" maxlength="7" placeholder="ABC-347" autocapitalize="characters" autocomplete="off" spellcheck="false"><div class="fe">IDは「ABC-347」の形式で入力してください。</div></div>
+<div class="fld"><label class="fl">関係</label><select class="sel" id="newPeerRel">${Object.entries(RELK).map(([k,l])=>`<option value="${k}">${l}</option>`).join("")}</select></div>
+</div><div class="mf"><button type="button" class="btn soft" data-a="modal-close">キャンセル</button><button class="btn pri" type="submit">${icon("check",15,2.4)} 保存</button></div></form>`}
 else if(U.modal.kind==="peer"){const p=peer(U.modal.id);if(!p)return;
 b.innerHTML=head("連絡先を編集")+`<form data-f="peer" data-id="${esc(p.id)}"><div class="mb">
 <div class="fld" id="fPName"><label class="fl">名前<span class="rq">*</span></label><input class="inp" id="eName" maxlength="18" value="${esc(p.name)}" autofocus><div class="fe">名前を入力してください</div></div>
@@ -1530,6 +1537,7 @@ case"noop":break;
 case"nav":nav(el.dataset.v);A.tap();break;
 case"sound":S.prefs.sound=!S.prefs.sound;persist();A.ensure();A.apply();updateSound();if(S.prefs.sound)A.blip();toast(S.prefs.sound?"音をオンにしました":"ミュートしました",S.prefs.sound?"ok":"info");if(R.call)renderCall();break;
 case"profile":openModal("profile");break;
+case"add-peer":openModal("add-peer");break;
 case"settings":openDrawer("settings");break;
 case"newwin":{const u=location.href.split("#")[0];const w=window.open(u+"#link","_blank","noopener");if(!w)toast("ポップアップがブロックされました。許可してください","warn");else toast("別のウィンドウを開きました。数秒でレーダーに現れます","info");break}
 case"call":if(id)startCall(id);break;
@@ -1610,6 +1618,18 @@ if(k==="profile"){const n=$("#pName").value.trim();if(!n){$("#fName").classList.
 const color=f.querySelector('input[name="pcolor"]:checked')?.value||"shu";
 if(ME){ME.name=n;ME.color=color;saveSeat();S.lastName=n;persist();closeModal();hello();updateMe();renderView();toast("プロフィールを更新しました","ok")}
 else{ME={id:shortId(),name:n,color};saveSeat();S.lastName=n;persist();closeModal();boot()}return}
+if(k==="add-peer"){
+const name=$("#newPeerName").value.trim(),id=$("#newPeerId").value.trim().toUpperCase(),nameField=$("#fNewPeerName"),idField=$("#fNewPeerId");
+if(!name){nameField.classList.add("bad");$("#newPeerName").focus();return}
+nameField.classList.remove("bad");
+if(!/^[A-Z0-9]{3}-[A-Z0-9]{3}$/.test(id)){idField.querySelector(".fe").textContent="IDは「ABC-347」の形式で入力してください。";idField.classList.add("bad");$("#newPeerId").focus();return}
+if(id===ME?.id||peer(id)){idField.querySelector(".fe").textContent=id===ME?.id?"自分のIDは連絡先に登録できません":"このIDはすでに登録されています";idField.classList.add("bad");$("#newPeerId").focus();return}
+idField.classList.remove("bad");
+const previousTarget=S.targetId,p={id,name,color:"shu",rel:$("#newPeerRel").value,memo:"",createdAt:now(),updatedAt:now()};
+S.peers.push(p);if(!S.targetId)S.targetId=id;
+if(!flush()){S.peers.pop();S.targetId=previousTarget;toast("連絡先を端末に保存できませんでした。ブラウザーの空き容量を確認してください。","danger");return}
+clearTimeout(saveT);saveT=null;
+closeModal();renderView();toast(`${name} を連絡先に保存しました`,"ok");return}
 if(k==="peer"){const p=peer(f.dataset.id);if(!p)return;const n=$("#eName").value.trim();
 if(!n){$("#fPName").classList.add("bad");return}
 p.name=n;p.rel=$("#eRel").value;p.memo=$("#eMemo").value.trim();p.color=f.querySelector('input[name="ecolor"]:checked')?.value||p.color;p.updatedAt=now();

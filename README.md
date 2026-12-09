@@ -2,7 +2,11 @@
 
 ## iPhoneで開く
 
-Safariで次のURLを開いてください。
+ZIPをダウンロードする:
+
+https://josyonan17-cloud.github.io/tsunagu-p2p-iphone/Tsunagu_P2P_iPhone_PWA.zip
+
+アプリをSafariで開く:
 
 https://josyonan17-cloud.github.io/tsunagu-p2p-iphone/
 

@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>テレパ — IDで1対1の通話。</title>
+<title>ツナグ P2P — IDで1対1の通話。</title>
 <meta name="description" content="相手のIDを連絡先に登録してオンライン中に発信。音声とチャットは端末間で直接送受信します。">
 <meta name="theme-color" content="#120d18">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="テレパ">
+<meta name="apple-mobile-web-app-title" content="ツナグ">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -515,96 +515,10 @@ body.ready .rv{opacity:1;transform:none}
 }
 @media(max-width:390px){.brand-name{font-size:17px}.p2p-chip{display:none}.ibtn{width:34px;height:34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.big .ring{display:none}}
-
-/* Telepa fullscreen presentation */
-:root{
-  --ink:#0f1714;
-  --ink2:#151f1b;
-  --surface:#19251f;
-  --surface2:#202f28;
-  --surface3:#293a32;
-  --line:rgba(207,239,221,.10);
-  --line2:rgba(207,239,221,.18);
-  --text:#edf4ef;
-  --muted:#aebdaf;
-  --faint:#82958a;
-  --grad:linear-gradient(135deg,#c9ef70,#69d9c4);
-  --hd:72px;
-  --shadow:0 28px 80px -34px rgba(0,0,0,.82);
-  --font-disp:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
-}
-body{background:radial-gradient(circle at 82% 8%,rgba(201,239,112,.055),transparent 24%),radial-gradient(circle at 8% 85%,rgba(105,217,196,.045),transparent 28%),#0f1714}
-.hd{height:var(--hd);background:rgba(15,23,20,.82);border-bottom:1px solid var(--line);backdrop-filter:blur(24px)}
-.hd-in{max-width:none;padding:0 28px}
-.brand-name{font-family:var(--font-disp);font-size:21px;letter-spacing:.04em;background:none;-webkit-text-fill-color:initial;color:#edf4ef}
-.brand-name::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:9px;background:#c9ef70;box-shadow:0 0 18px rgba(201,239,112,.28);vertical-align:1px}
-.p2p-chip{color:#bfe96c;border-color:rgba(201,239,112,.28);background:rgba(201,239,112,.07)}
-.tabs{gap:5px}.tab{height:40px;border-radius:12px;padding:8px 16px}
-.tab.active{background:rgba(201,239,112,.09);color:#eff8f1}
-.tab.active::after{left:16px;right:16px;bottom:-10px;height:2px;background:#c9ef70;box-shadow:none}
-.me-chip{border-radius:14px;background:rgba(255,255,255,.035)}
-.sound-pill{border-radius:14px}
-.ibtn{border-radius:13px;background:rgba(255,255,255,.035)}
-.app{max-width:none;width:100%;min-height:100vh;padding:calc(var(--hd) + 24px) 28px 48px}
-.card{border-radius:20px;background:linear-gradient(145deg,rgba(25,37,31,.96),rgba(18,28,23,.96));box-shadow:var(--shadow)}
-.ct{font-family:var(--font-disp);letter-spacing:.04em}.ct::before{background:#c9ef70}
-.btn.pri{background:#c9ef70;color:#102019;box-shadow:0 14px 28px -16px rgba(201,239,112,.5)}
-.btn.jade{background:#79dcb9;color:#102019}
-.btn.ghost{background:rgba(255,255,255,.035);border-color:var(--line2)}
-.inp,.sel,.ta{background:#101915;border-color:var(--line2);border-radius:13px}
-.inp:focus,.sel:focus,.ta:focus{border-color:#c9ef70;box-shadow:0 0 0 3px rgba(201,239,112,.10)}
-.chip.ok{color:#c9ef70;border-color:rgba(201,239,112,.25);background:rgba(201,239,112,.07)}
-.chip.warn{color:#ffc857}.chip.dgr{color:#ff7777}
-.grid{grid-template-columns:minmax(220px,280px) minmax(420px,1fr) minmax(260px,320px);gap:16px}
-.station,.stage,.col>.card{border-radius:22px}
-.stage::before{background:radial-gradient(circle at 50% 50%,rgba(201,239,112,.08),transparent 58%)}
-.core{background:radial-gradient(circle at 32% 24%,#c9ef70,#86ca69 58%,#5b9e67);box-shadow:inset 0 3px 10px rgba(255,255,255,.22),0 0 0 7px rgba(201,239,112,.06),0 24px 70px -24px rgba(201,239,112,.42)}
-.big .ring{border-color:rgba(201,239,112,.38)}
-.pitem:hover{background:rgba(201,239,112,.055)}
-.tools{background:rgba(21,31,27,.92)}
-.seg button.on{background:#c9ef70;color:#102019;box-shadow:none}
-.fc.on{background:#c9ef70;color:#102019;border-color:#c9ef70}
-.coverlay{inset:0;padding:18px;background:rgba(8,13,11,.92);backdrop-filter:blur(22px)}
-.cwrap{max-width:none;width:100%;min-height:calc(100vh - 36px);grid-template-columns:minmax(0,1.35fr) minmax(300px,380px);gap:18px}
-.cmain,.cside{border-radius:26px;background:linear-gradient(145deg,#19251f,#101915)}
-.cmain{justify-content:center}
-.cside{top:18px}
-.incoming{background:rgba(8,13,11,.94)}
-.icard{border-radius:28px;border-color:rgba(201,239,112,.24);background:linear-gradient(145deg,#1a281f,#101915);box-shadow:0 40px 100px rgba(0,0,0,.75)}
-.mwrap{background:rgba(8,13,11,.82)}
-.modal{background:linear-gradient(145deg,#1a281f,#101915);border-radius:26px}
-.drawer{background:linear-gradient(145deg,#19251f,#101915)}
-.tbtn.active{color:#c9ef70}.tabbar{background:rgba(15,23,20,.94);border-top:1px solid var(--line)}
-
-@media(max-width:1120px){
-  .grid{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}
-  .grid>.col:last-child{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
-  .cwrap{grid-template-columns:1fr}.cside{position:static}
-}
-@media(max-width:860px){
-  :root{--hd:64px}
-  .hd-in{padding:0 14px}.tabs{display:none}.tabbar{display:block}
-  .app{padding:calc(var(--hd) + 12px) 12px calc(var(--tb) + 20px + env(safe-area-inset-bottom))}
-  .grid{grid-template-columns:1fr}.grid>.col:last-child{display:flex}
-  .hd-act .me-chip{display:none}
-  .coverlay{padding:8px}.cwrap{min-height:calc(100vh - 16px)}
-  .cmain,.cside{border-radius:20px}
-  .tabbar-in{height:64px}
-  .tbtn.active::before{background:#c9ef70}
-}
-@media(max-width:680px){
-  .app{padding-left:8px;padding-right:8px}
-  .grid{gap:10px}
-  .station,.stage,.col>.card{border-radius:18px}
-  .coverlay{padding:0}.cwrap{min-height:100vh;gap:0}
-  .cmain{border-radius:0;border-left:0;border-right:0;min-height:100vh;padding:18px 12px}
-  .cside{border-radius:0;border-left:0;border-right:0}
-  .chat{height:180px}
-}
 </style>
 </head>
 <body>
-<noscript><div style="position:fixed;z-index:9999;inset:16px;display:grid;place-items:center;padding:24px;border:1px solid #c9ef70;border-radius:20px;background:#0f1714;color:#edf4ef;text-align:center;font:16px/1.8 sans-serif"><div><strong>テレパを表示できません</strong><br>このアプリはJavaScriptを使います。SafariのJavaScript設定を有効にして、HTTPSのURLから開き直してください。</div></div></noscript>
+<noscript><div style="position:fixed;z-index:9999;inset:16px;display:grid;place-items:center;padding:24px;border:1px solid #ffb347;border-radius:20px;background:#120d18;color:#f6ecdf;text-align:center;font:16px/1.8 sans-serif"><div><strong>ツナグを表示できません</strong><br>このアプリはJavaScriptを使います。SafariのJavaScript設定を有効にして、HTTPSのURLから開き直してください。</div></div></noscript>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset=".55" stop-color="#ff5a3c"/><stop offset="1" stop-color="#ff2e63"/></linearGradient>
 <linearGradient id="gj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ee6a8"/><stop offset="1" stop-color="#4dc3ff"/></linearGradient>
@@ -617,7 +531,7 @@ body{background:radial-gradient(circle at 82% 8%,rgba(201,239,112,.055),transpar
 <header class="hd" id="hd"><div class="hd-in">
 <button class="brand" data-a="nav" data-v="home" aria-label="ホーム">
 <svg width="29" height="29" viewBox="0 0 48 48"><path d="M8 24c0-5 4-9 9-9 8 0 11 18 19 18 5 0 9-4 9-9s-4-9-9-9c-8 0-11 18-19 18-5 0-9-4-9-9Z" fill="none" stroke="url(#gk)" stroke-width="4.5" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="#ffc857"/></svg>
-<span class="brand-name">テレパ</span><span class="p2p-chip">P2P</span></button>
+<span class="brand-name">ツナグ</span><span class="p2p-chip">P2P</span></button>
 <nav class="tabs">
 <button class="tab" data-a="nav" data-v="home" id="tab-home">つながる</button>
 <button class="tab" data-a="nav" data-v="link" id="tab-link">接続<span class="badge" id="badge-link" hidden>0</span></button>
@@ -635,7 +549,7 @@ body{background:radial-gradient(circle at 82% 8%,rgba(201,239,112,.055),transpar
 <section class="view" id="v-link"></section>
 <section class="view" id="v-people"></section>
 <section class="view" id="v-log"></section>
-<footer class="ft"><b>サーバーを持たない、直接の会話。 — テレパ</b><span>音声・文字は端末間で直接送られます。 signaling 以外の保存は、この端末のブラウザ内だけです。</span></footer>
+<footer class="ft"><b>サーバーを持たない、直接の会話。 — ツナグ P2P</b><span>音声・文字は端末間で直接送られます。 signaling 以外の保存は、この端末のブラウザ内だけです。</span></footer>
 </main>
 
 <nav class="tabbar"><div class="tabbar-in">

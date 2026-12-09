@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "telepa-pwa-v13";
+const CACHE_NAME = "tsunagu-p2p-v12";
 const APP_URL = new URL("Qwen_html_20261209_g6hhmgutg.html", self.registration.scope);
 const APP_ASSETS = [
   APP_URL.href,

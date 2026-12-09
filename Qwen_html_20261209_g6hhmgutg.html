@@ -1260,7 +1260,7 @@ else if(U.sort==="online")a.sort((x,y)=>(isLive(y.id)?1:0)-(isLive(x.id)?1:0));
 return a}
 function renderPeople(){
 $("#v-people").innerHTML=`
-<div class="vhead"><div><h2 class="vtitle">連絡先 <span class="cnt" id="pCount"></span></h2><p class="vdesc">接続した相手は自動でここに保存されます。★ を付けた相手に、大きなボタンがつながります。</p></div>
+<div class="vhead"><div><h2 class="vtitle">連絡先 <span class="cnt" id="pCount"></span></h2><p class="vdesc">通話した相手は自動で保存されます。相手の名前とIDを手入力して追加することもできます。</p></div>
 <button class="btn pri" data-a="add-peer">${icon("users",15)} 連絡先を追加</button></div>
 <div class="card tools"><div class="trow">
 <div class="sb">${icon("search",16)}<input class="inp" data-i="q" type="search" placeholder="名前・ID・メモで検索" value="${esc(U.q)}"></div>
@@ -1279,7 +1279,7 @@ const list=$("#pRows");if(!list)return;const arr=filteredPeers();
 $("#pCount").textContent=S.peers.length+"件";
 const drag=canDrag(),h=$("#dragHint");if(h)h.textContent=U.sort==="manual"?(drag?"⠿ ドラッグで並び替え":"並び替えは検索・絞り込み解除時"):"";
 if(!arr.length){list.innerHTML=`<div class="card empty"><span class="ei">${knot(32,"rgba(157,140,160,.8)")}</span><h3>${S.peers.length?"見つかりませんでした":"まだ連絡先がありません"}</h3>
-<p>${S.peers.length?"検索や絞り込みを変えてみてください。":"誰かと接続すると、その相手が自動でここに登録されます。プリセットの連絡先は用意していません。"}</p>
+<p>${S.peers.length?"検索や絞り込みを変えてみてください。":"「連絡先を追加」から相手を登録できます。通話した相手も自動で登録されます。"}</p>
 <button class="btn pri sm" data-a="nav" data-v="link">${icon("link",14)} 接続する</button></div>`}
 else{list.innerHTML=arr.map((p,i)=>{const on=isLive(p.id),lv=livePeer(p.id),cur=S.targetId===p.id,n=logOf(p.id).filter(l=>l.status==="done").length;
 return`<div class="row ra ${cur?"cur":""} ${U.sel.has(p.id)?"sel2":""} ${U.flash===p.id?"flash":""}" style="--i:${Math.min(i,10)}" data-a="open-peer" data-id="${esc(p.id)}" ${drag?'draggable="true"':""}>
@@ -1670,7 +1670,7 @@ updateMe();updateSound();initBus();listDevices();
 go(location.hash.slice(1)||"home");
 raf=requestAnimationFrame(loop);
 requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("ready")));
-if(!S.peers.length)setTimeout(()=>toast("プリセットはありません。接続した相手だけが登録されます","info"),900)}
+if(!S.peers.length)setTimeout(()=>toast("連絡先がありません。「連絡先」から手動登録するか、通話後に自動登録できます","info"),900)}
 initBg();
 if(!ME){openModal("profile");updateSound();go("home");raf=requestAnimationFrame(loop);
 requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add("ready")))}

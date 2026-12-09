@@ -1,0 +1,28 @@
+{
+  "id": "./Qwen_html_20261209_g6hhmgutg.html",
+  "name": "ツナグ P2P",
+  "short_name": "ツナグ",
+  "description": "サーバーを介さず、招待コードで直接つながる音声・チャットアプリ",
+  "lang": "ja",
+  "start_url": "./Qwen_html_20261209_g6hhmgutg.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#120d18",
+  "theme_color": "#120d18",
+  "icons": [
+    {
+      "src": "./icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -52,7 +52,7 @@ svg{display:block}
 .a1{top:-18vh;left:-12vw;width:58vw;height:58vw;min-width:400px;min-height:400px}
 .a1 i{background:radial-gradient(circle at 35% 35%,rgba(77,195,255,.50),rgba(42,134,255,.22) 55%,transparent 72%);animation:d1 26s ease-in-out infinite alternate}
 .a2{bottom:-24vh;left:-6vw;width:46vw;height:46vw;min-width:320px;min-height:320px}
-.a2 i{background:radial-gradient(circle at 60% 40%,rgba(255,179,71,.3),rgba(255,120,60,.14) 55%,transparent 75%);animation:d2 32s ease-in-out infinite alternate}
+.a2 i{background:radial-gradient(circle at 60% 40%,rgba(157,123,255,.34),rgba(77,195,255,.12) 55%,transparent 75%);animation:d2 32s ease-in-out infinite alternate}
 .a3{top:-12vh;right:-16vw;width:52vw;height:52vw;min-width:360px;min-height:360px}
 .a3 i{background:radial-gradient(circle at 45% 55%,rgba(46,230,168,.24),rgba(77,195,255,.16) 55%,transparent 75%);animation:d3 38s ease-in-out infinite alternate}
 @keyframes d1{to{transform:translate(9vw,7vh) scale(1.12)}}
@@ -122,7 +122,7 @@ svg{display:block}
 .dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .dot.live{animation:pp 2s ease-in-out infinite}
 @keyframes pp{50%{opacity:.35}}
-.av{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(140deg,var(--av,#4dc3ff),var(--av2,#1877b8));flex-shrink:0;box-shadow:inset 0 2px 6px rgba(255,255,255,.3),inset 0 -3px 8px rgba(0,0,0,.32),0 4px 14px -4px rgba(0,0,0,.5)}
+.av{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--av-bg,linear-gradient(140deg,var(--av,#4dc3ff),var(--av2,#1877b8)));flex-shrink:0;box-shadow:inset 0 2px 6px rgba(255,255,255,.3),inset 0 -3px 8px rgba(0,0,0,.32),0 4px 14px -4px rgba(0,0,0,.5)}
 .av span{font-family:var(--font-disp);font-weight:700;color:#fff;font-size:19px;text-shadow:0 1px 4px rgba(0,0,0,.35);line-height:1}
 .av i{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;border:2.5px solid var(--ink2);background:var(--faint)}
 .av i.on{background:var(--jade);box-shadow:0 0 8px rgba(46,230,168,.9)}
@@ -374,7 +374,7 @@ body.ready .rv{opacity:1;transform:none}
 .sws{display:flex;gap:9px;flex-wrap:wrap;padding-bottom:15px}
 .sw2{position:relative;width:38px;height:38px;border-radius:50%;cursor:pointer;display:block}
 .sw2 input{position:absolute;opacity:0;inset:0;cursor:pointer}
-.sw2 .c{position:absolute;inset:3px;border-radius:50%;background:linear-gradient(140deg,var(--av),var(--av2));transition:.18s}
+.sw2 .c{position:absolute;inset:3px;border-radius:50%;background:var(--av-bg,linear-gradient(140deg,var(--av),var(--av2)));transition:.18s}
 .sw2:hover .c{transform:scale(1.1)}
 .sw2.on::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--text);box-shadow:0 0 12px var(--av)}
 .sw2 .nm{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font-size:9.5px;color:var(--faint);white-space:nowrap}
@@ -690,11 +690,24 @@ head:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 
 const icon=(n,s=18,w=1.9)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]||""}</svg>`;
 const knot=(s=40,c="rgba(255,255,255,.95)")=>`<svg width="${s}" height="${s}" viewBox="0 0 48 48"><path d="M8 24c0-5 4-9 9-9 8 0 11 18 19 18 5 0 9-4 9-9s-4-9-9-9c-8 0-11 18-19 18-5 0-9-4-9-9Z" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/></svg>`;
 
-const PAL={shu:{c:"#4dc3ff",c2:"#1877b8",n:"朱"},amber:{c:"#ffb347",c2:"#c77b16",n:"琥珀"},gold:{c:"#ffc857",c2:"#c98f1b",n:"金"},jade:{c:"#2ee6a8",c2:"#0f9a6c",n:"翡翠"},azure:{c:"#4dc3ff",c2:"#1877b8",n:"瑠璃"},violet:{c:"#9d7bff",c2:"#5f3dc9",n:"藤"},magenta:{c:"#8fdcff",c2:"#1877b8",n:"桃"}};
+const PAL={
+  red:{c:"#ff4d4d",c2:"#b91c1c",n:"赤"},
+  orange:{c:"#ff9f43",c2:"#c96a12",n:"橙"},
+  yellow:{c:"#ffd93d",c2:"#b88b00",n:"黄"},
+  green:{c:"#45d483",c2:"#178853",n:"緑"},
+  cyan:{c:"#39d7f1",c2:"#168bb5",n:"水"},
+  blue:{c:"#4d82ff",c2:"#3154b7",n:"青"},
+  purple:{c:"#a66cff",c2:"#713dcc",n:"紫"},
+  white:{c:"#f6f7f5",c2:"#ccd1ca",n:"白"},
+  black:{c:"#20232a",c2:"#050608",n:"黒"},
+  neon:{c:"#ff6bd6",c2:"#7bff6b",n:"ネオン",bg:"linear-gradient(135deg,#ff6bd6 0%,#7bff6b 48%,#52dfff 100%)"},
+  pattern:{c:"#ffb347",c2:"#4d82ff",n:"斜め柄",bg:"repeating-linear-gradient(135deg,#4d82ff 0 10px,#8fdcff 10px 20px,#a66cff 20px 30px,#ffd93d 30px 40px)"},
+  rainbow:{c:"#ff4d4d",c2:"#4d82ff",n:"レインボー",bg:"linear-gradient(90deg,#ff4d4d 0%,#ff9f43 17%,#ffd93d 34%,#45d483 50%,#39d7f1 66%,#4d82ff 82%,#a66cff 100%)"}
+};
 const PK=Object.keys(PAL);
 const ini=n=>{const p=String(n||"?").trim().split(/\s+/);return(p[p.length-1]||"?")[0]};
-function avHTML(p,size="",state=null){const c=PAL[p?.color]||PAL.shu;const st=state===null?(p?.id&&isLive(p.id)?"on":""):state;
-return`<span class="av ${size}" style="--av:${c.c};--av2:${c.c2}"><span>${esc(ini(p?.name))}</span><i class="${st}"></i></span>`}
+function avHTML(p,size="",state=null){const c=PAL[p?.color]||PAL.blue;const st=state===null?(p?.id&&isLive(p.id)?"on":""):state;
+return`<span class="av ${size}" style="--av:${c.c};--av2:${c.c2}${c.bg?`;--av-bg:${c.bg}`:""}"><span>${esc(ini(p?.name))}</span><i class="${st}"></i></span>`}
 
 /* ===================== state ===================== */
 const LSK="tsunagu.p2p.v1";
@@ -1618,8 +1631,8 @@ wrap.innerHTML=`
   <svg class="infinity-runner" viewBox="0 0 94 38" aria-label="通話接続中の無限アイコン" role="img">
     <path class="track" d="M47 19 C34 5 21 5 12 19 C21 33 34 33 47 19 C60 5 73 5 82 19 C73 33 60 33 47 19Z"/>
     ${REDUCED?'<circle class="light" cx="47" cy="19" r="3.2"/>':`<circle class="light" r="3.2" cx="0" cy="0">
-      <animateMotion dur="6s" repeatCount="indefinite" rotate="auto" calcMode="linear"
-        keyTimes="0;.28;.48;.68;.84;1" keyPoints="0;.05;.18;.42;.68;1"
+      <animateMotion dur="8s" repeatCount="indefinite" rotate="auto" calcMode="linear"
+        keyTimes="0;.20;.38;.52;.68;.82;1" keyPoints="0;.02;.07;.18;.38;.68;1"
         path="M47 19 C34 5 21 5 12 19 C21 33 34 33 47 19 C60 5 73 5 82 19 C73 33 60 33 47 19Z"/>
     </circle>`}
   </svg>
@@ -1785,7 +1798,7 @@ if(U.modal.kind==="profile"){
 b.innerHTML=head(ME?"プロフィール":"はじめましょう")+`<form data-f="profile"><div class="mb">
 <p class="muted" style="font-size:13px;margin-bottom:14px">このアプリを開いている人に、この名前と色が表示されます。IDと認証キーはこのブラウザーに保存されるため、サイトデータを消すとIDを引き継げません。</p>
 <div class="fld" id="fName"><label class="fl">表示名<span class="rq">*</span></label><input class="inp" id="pName" maxlength="18" value="${esc(ME?ME.name:(S.lastName||""))}" placeholder="例：たかし" autofocus><div class="fe">名前を入力してください</div></div>
-<div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${(ME?ME.color:"shu")===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}"><input type="radio" name="pcolor" value="${k}" data-c="pcolor" ${(ME?ME.color:"shu")===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
+<div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${(ME?ME.color:"blue")===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}${PAL[k].bg?`;--av-bg:${PAL[k].bg}`:""}"><input type="radio" name="pcolor" value="${k}" data-c="pcolor" ${(ME?ME.color:"blue")===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
 ${ME?`<div class="irow"><span class="im"><span class="ik">YOUR ID（このブラウザー）</span><span class="iv mono">${esc(ME.id)}</span></span></div>`:""}
 </div><div class="mf">${ME?'<button type="button" class="btn soft" data-a="modal-close">キャンセル</button>':""}<button class="btn pri" type="submit">${icon("check",15,2.4)} ${ME?"保存":"はじめる"}</button></div></form>`}
 else if(U.modal.kind==="add-peer"){
@@ -1800,7 +1813,7 @@ b.innerHTML=head("連絡先を編集")+`<form data-f="peer" data-id="${esc(p.id)
 <div class="fld" id="fPName"><label class="fl">名前<span class="rq">*</span></label><input class="inp" id="eName" maxlength="18" value="${esc(p.name)}" autofocus><div class="fe">名前を入力してください</div></div>
 <div class="fgrid"><div class="fld"><label class="fl">関係</label><select class="sel" id="eRel">${Object.entries(RELK).map(([k,l])=>`<option value="${k}" ${p.rel===k?"selected":""}>${l}</option>`).join("")}</select></div>
 <div class="fld"><label class="fl">ID</label><input class="inp mono" value="${esc(p.id)}" readonly></div></div>
-<div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${p.color===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}"><input type="radio" name="ecolor" value="${k}" data-c="ecolor" ${p.color===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
+<div class="fld"><label class="fl">色</label><div class="sws">${PK.map(k=>`<label class="sw2 ${p.color===k?"on":""}" style="--av:${PAL[k].c};--av2:${PAL[k].c2}${PAL[k].bg?`;--av-bg:${PAL[k].bg}`:""}"><input type="radio" name="ecolor" value="${k}" data-c="ecolor" ${p.color===k?"checked":""}><span class="c"></span><span class="nm">${PAL[k].n}</span></label>`).join("")}</div></div>
 <div class="fld"><label class="fl">メモ</label><textarea class="ta" id="eMemo" maxlength="90" placeholder="よく話す時間、覚えておきたいこと…">${esc(p.memo||"")}</textarea></div>
 </div><div class="mf"><button type="button" class="btn soft" data-a="modal-close">キャンセル</button><button class="btn pri" type="submit">${icon("check",15,2.4)} 保存</button></div></form>`}
 else if(U.modal.kind==="view"){
@@ -1911,7 +1924,7 @@ case"pcolor":case"ecolor":$$(".sw2").forEach(s=>s.classList.toggle("on",s.queryS
 function id0(el){return el.dataset.id}
 document.addEventListener("submit",e=>{const f=e.target,k=f.dataset.f;if(!k)return;e.preventDefault();
 if(k==="profile"){const n=$("#pName").value.trim();if(!n){$("#fName").classList.add("bad");$("#pName").focus();return}
-const color=f.querySelector('input[name="pcolor"]:checked')?.value||"shu";
+const color=f.querySelector('input[name="pcolor"]:checked')?.value||"blue";
 if(ME){const previous={...ME};ME.name=n;ME.color=color;if(!saveSeat()){ME=previous;return}S.lastName=n;persist();closeModal();hello();updateMe();renderView();toast("プロフィールを更新しました","ok")}
 else{ME={id:shortId(),name:n,color,secret:makeSecret()};if(!saveSeat()){ME=null;return}S.lastName=n;persist();closeModal();boot()}return}
 if(k==="add-peer"){

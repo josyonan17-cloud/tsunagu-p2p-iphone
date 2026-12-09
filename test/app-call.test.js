@@ -97,8 +97,15 @@ test("call signaling does not wait for ICE gathering or microphone permission de
 test("call screen includes an accelerating infinity light icon", () => {
   const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
   assert.match(html, /class="infinity-runner"/);
-  assert.match(html, /keyTimes="0;.28;.48;.68;.84;1"/);
+  assert.match(html, /keyTimes="0;.20;.38;.52;.68;.82;1"/);
   assert.match(html, /repeatCount="indefinite"/);
+});
+
+test("profile palette contains 12 ordered colors and patterns", () => {
+  const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
+  for (const name of ["赤","橙","黄","緑","水","青","紫","白","黒","ネオン","斜め柄","レインボー"]) {
+    assert.match(html, new RegExp(`n:"${name}"`));
+  }
 });
 
 test("design menu contains classic and five structural themes", () => {

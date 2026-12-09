@@ -2,7 +2,7 @@ const PEER_ID_RE = /^[A-Z0-9]{3}-[A-Z0-9]{3}$/;
 const SECRET_RE = /^[a-f0-9]{64}$/;
 const COLORS = new Set(["shu", "amber", "gold", "jade", "azure", "violet", "magenta"]);
 const SIGNAL_TYPES = new Set([
-  "offer", "answer", "ringing", "ice", "connected", "cancel", "reject", "busy", "hangup",
+  "offer", "answer", "ice", "connected", "cancel", "reject", "busy", "hangup",
   "screen-offer", "screen-answer"
 ]);
 const MAX_MESSAGE_LENGTH = 100_000;

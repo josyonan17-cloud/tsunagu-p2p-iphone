@@ -22,7 +22,7 @@ https://josyonan17-cloud.github.io/tsunagu-p2p-iphone/
 
 ## シグナリングサーバーの準備
 
-IDによるオンライン照会と発信にはCloudflare Workerを使います。シグナリングWorkerは公開済みですが、このアプリ更新のGitHub Pages反映と実機間の通話はまだ確認していません。
+シグナリングWorkerとこのアプリの更新は公開済みです。実機iPhone同士での音声通話はまだ確認していません。
 
 ## 注意
 

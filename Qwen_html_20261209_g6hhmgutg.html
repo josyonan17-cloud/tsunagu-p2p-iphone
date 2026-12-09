@@ -884,6 +884,9 @@ const pc=new RTCPeerConnection(ICE);
 pc.onicecandidate=e=>{if(!e.candidate||!R.call)return;
 send({t:"ice",to:R.call.peer.id,cid:R.call.id,c:e.candidate.toJSON(),via:R.call.via});
 };
+pc.oniceconnectionstatechange=updateConnectionDetails;
+pc.onsignalingstatechange=updateConnectionDetails;
+pc.onicecandidateerror=e=>{if(R.call)R.call.iceError=`ICE ${e.errorCode||""} ${e.errorText||""}`.trim();updateConnectionDetails()};
 pc.ontrack=e=>{
  if(e.track.kind==="video"){const v=$("#remoteVideo");if(v){v.srcObject=e.streams[0]||new MediaStream([e.track]);v.hidden=false}return}
 const st=e.streams[0]||new MediaStream([e.track]);
@@ -898,12 +901,13 @@ if(S.prefs.sinkId&&au.setSinkId)au.setSinkId(S.prefs.sinkId).catch(()=>{});
 au.play().then(()=>{R.needPlay=false}).catch(error=>{console.warn("受信音声の自動再生に失敗しました",error);R.needPlay=true;if(R.call)renderCall()});
 analyse("remote",st)};
 pc.onconnectionstatechange=()=>{
+updateConnectionDetails();
 const s=pc.connectionState;
 if(s==="connected"&&R.call){
 if(!R.call.localConnected){R.call.localConnected=true;sendConnectionAck()}
 finishCallConnection()
 }
-else if(s==="failed"){if(R.call){toast("接続できませんでした。ネットワークをご確認ください","danger");A.fail();endCall("failed")}}
+else if(s==="failed"){if(R.call){R.call.netDebug=connectionDetails();toast(`接続できませんでした。${R.call.netDebug}`,"danger");A.fail();endCall("failed")}}
 else if(s==="disconnected"){if(R.call&&R.call.phase==="connected"){R.call.dcAt=now();
 R.timers.push(setTimeout(()=>{if(R.call&&pc.connectionState==="disconnected"){toast("接続が切れました","warn");endCall("lost")}},5000))}}
 };
@@ -915,6 +919,10 @@ dc.onopen=()=>{if(R.call){R.call.chat=true;renderCall();dcSend({t:"profile",me:{
 dc.onclose=()=>{if(R.call){R.call.chat=false;renderCall()}};
 dc.onmessage=e=>{try{onData(JSON.parse(e.data))}catch(x){}};}
 function dcSend(o){try{if(R.dc&&R.dc.readyState==="open"){R.dc.send(JSON.stringify(o));return true}}catch(e){}return false}
+function connectionDetails(){
+const pc=R.pc,c=R.call;if(!pc)return"PC未作成";
+return`PC:${pc.connectionState||"—"} / ICE:${pc.iceConnectionState||"—"} / 信号:${pc.signalingState||"—"} / Data:${R.dc?.readyState||"なし"} / 相手確認:${c?.remoteConnected?"済":"未"}${c?.iceError?` / ${c.iceError}`:""}`}
+function updateConnectionDetails(){const el=$("#callNet");if(el)el.textContent=connectionDetails()}
 function onData(d){
 if(d.t==="msg"){R.msgs.push({side:"them",name:R.call?R.call.peer.name:"相手",text:d.text,ts:d.ts||now()});A.msgIn();vib(8);pushMsg();}
 else if(d.t==="typing"){R.peerTyping=d.on?now():0;const el=$("#typing");if(el)el.innerHTML=d.on?`<i></i><i></i><i></i> ${esc(R.call.peer.name)} が入力中…`:""}
@@ -1025,7 +1033,7 @@ if(c.remoteConnected||c.ackTimer)return;
 c.ackTimer=setTimeout(()=>{if(R.call!==c)return;c.ackTimer=null;if(c.phase==="connecting"&&!c.remoteConnected)sendConnectionAck()},1500)}
 function startConnectionTimeout(){
 const cid=R.call?.id;if(!cid)return;
-R.timers.push(setTimeout(()=>{if(R.call?.id===cid&&R.call.phase==="connecting"){toast("双方の接続を確認できませんでした。もう一度おかけください","warn");endCall("failed")}},25000))}
+R.timers.push(setTimeout(()=>{if(R.call?.id===cid&&R.call.phase==="connecting"){R.call.netDebug=connectionDetails();toast(`接続を確認できませんでした。${R.call.netDebug}`,"warn");endCall("failed")}},25000))}
 function onConnected(){
 if(!R.call)return;
 if(R.call.ackTimer){clearTimeout(R.call.ackTimer);R.call.ackTimer=null}
@@ -1469,8 +1477,9 @@ wrap.innerHTML=`
     <span class="chip ${c.mode==="text"?"warn":"ok"}">${c.mode==="text"?"文字のみ":"音声＋文字"}</span>
     ${connected?`<span class="chip ${qchip}" id="qBadge"><i class="dot"></i>${R.quality}</span>`:""}</div>
   ${connected?`<div class="timer" id="callTimer">${fmtT((now()-c.startedAt)/1000)}</div>`
-   :c.phase==="ended"?`<div class="timer" style="color:var(--amber)">${fmtT(dur)}</div><p class="muted" style="font-size:13px;margin-top:6px">${c.endReason==="remote"?"相手が終了しました":c.endReason==="local"?"通話を終了しました":"接続は完了しませんでした"}</p>`
+   :c.phase==="ended"?`<div class="timer" style="color:var(--amber)">${fmtT(dur)}</div><p class="muted" style="font-size:13px;margin-top:6px">${c.endReason==="remote"?"相手が終了しました":c.endReason==="local"?"通話を終了しました":"接続は完了しませんでした"}</p>${c.netDebug?`<p class="hint" style="margin-top:8px">${esc(c.netDebug)}</p>`:""}`
    :`<p class="muted" style="font-size:13px;margin-top:12px;max-width:340px;line-height:1.7">${c.phase==="ringing"?"相手の端末を鳴らしています。応答を待っています…":c.phase==="waiting"?"招待コードを送り、応答コードを待ちています。":"直接の経路を探しています…"}</p>`}
+  ${c.phase!=="ended"?`<p class="hint" id="callNet" style="margin:6px auto 0">${esc(connectionDetails())}</p>`:""}
   ${R.needPlay&&connected?`<button class="btn jade sm" style="margin-top:10px" data-a="play-audio">${icon("vol",14)} 相手の音声を再生する</button>`:""}
   ${micOff&&c.phase!=="ended"?`<div class="notice warn" style="max-width:400px">${icon("micoff",15,2)}<span>マイクが使えません。${R.micError==="denied"&&IOS_AUDIO?"Safariの「ぁあ」→「Webサイトの設定」→「マイク」を「許可」にし、ページを再読み込みしてください。":"ブラウザーのマイク許可を確認してください。"}<button class="btn ghost sm" style="margin-top:7px" data-a="retry-mic">${icon("mic",13)} マイクを許可して再試行</button></span></div>`:""}
   ${R.manual?.role==="guest"&&!connected&&R.manual.code?`

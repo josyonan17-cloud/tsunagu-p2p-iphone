@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:app": "node --test test/app-call.test.js",
     "test:signal": "node --test worker/src/index.test.js",
     "dev:signal": "wrangler dev --config worker/wrangler.jsonc --port 8787",
     "deploy:signal": "wrangler deploy --config worker/wrangler.jsonc"

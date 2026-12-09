@@ -782,6 +782,7 @@ break}
 case"bye":R.live.delete(m.from);refreshPresence();break;
 case"offer":onOffer(m);break;
 case"answer":onAnswer(m);break;
+case"ringing":if(R.call&&R.call.id===m.cid){R.call.ringingConfirmed=true;renderCall()}break;
 case"screen-offer":handleScreenOffer(m);break;
 case"screen-answer":handleScreenAnswer(m);break;
 case"ice":onIce(m);break;
@@ -932,7 +933,7 @@ const pcState={new:"準備中",connecting:"接続中",connected:"接続済み",d
 const iceState={new:"準備中",checking:"経路確認中",connected:"経路確立",completed:"経路確立",disconnected:"経路切断",failed:"経路失敗",closed:"終了"};
 const signalState={stable:"安定", "have-local-offer":"応答待ち", "have-remote-offer":"応答処理中",closed:"終了"};
 const dataState={connecting:"接続中",open:"接続済み",closing:"終了中",closed:"未接続"};
-return`通話回線:${pcState[pc.connectionState]||"不明"} / ネット経路:${iceState[pc.iceConnectionState]||"不明"} / 信号:${signalState[pc.signalingState]||"不明"} / 文字:${dataState[R.dc?.readyState]||"未作成"} / 相手確認:${c?.remoteConnected?"済":"未"}${c?.iceRestartAttempted?" / 経路を再試行済":""}${c?.iceRestartWaiting?" / 再接続の順番待ち":""}${c?.iceError?` / ${c.iceError}`:""}`}
+return`通話回線:${pcState[pc.connectionState]||"不明"} / ネット経路:${iceState[pc.iceConnectionState]||"不明"} / 信号:${signalState[pc.signalingState]||"不明"} / 文字:${dataState[R.dc?.readyState]||"未作成"} / 相手確認:${c?.remoteConnected?"済":"未"} / 着信確認:${c?.ringingConfirmed?"済":"未"}${c?.iceRestartAttempted?" / 経路を再試行済":""}${c?.iceRestartWaiting?" / 再接続の順番待ち":""}${c?.iceError?` / ${c.iceError}`:""}`}
 function updateConnectionDetails(){const el=$("#callNet");if(el)el.textContent=connectionDetails()}
 function onData(d){
 if(d.t==="msg"){R.msgs.push({side:"them",name:R.call?R.call.peer.name:"相手",text:d.text,ts:d.ts||now()});A.msgIn();vib(8);pushMsg();}
@@ -952,7 +953,7 @@ R.msgs.push({side:"me",name:ME.name,text:t,ts:now()});pushMsg();A.blip();dcSend(
 /* ===================== call flow ===================== */
 function newCall(peerObj,dir,via){
 return{id:uid(),peer:{id:peerObj.id,name:peerObj.name,color:peerObj.color},dir,via,phase:dir==="out"?"dialing":"incoming",
-startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false,ackTimer:null,iceRestartAttempted:false,iceRestartWaiting:false,holdLocalIce:false,pendingLocalIce:[],restartOfferInProgress:false,restartOfferCancelled:false,iceRestartTimer:null}}
+startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false,ringingConfirmed:false,ackTimer:null,iceRestartAttempted:false,iceRestartWaiting:false,holdLocalIce:false,pendingLocalIce:[],restartOfferInProgress:false,restartOfferCancelled:false,iceRestartTimer:null}}
 async function startCall(id){
 if(R.call){toast("すでに通話中です","warn");return}
 const p=livePeer(id)||peer(id);
@@ -982,6 +983,7 @@ if(R.call){send({t:"busy",to:m.from,cid:m.cid,via:m.via});return}
 const known=peer(m.from);
 const pObj=known||{id:m.from,name:m.me.name,color:m.me.color};
 R.call=newCall(pObj,"in",m.via||"local");R.call.remoteOffer=m.sdp;R.call.mode=m.mode||"audio";R.msgs=[];R.pending=[];R.spark=[];hello();
+send({t:"ringing",to:m.from,cid:m.cid,via:m.via});
 $("#incoming").classList.add("on");lock();renderIncoming();A.ringStart("in");vib([40,120,40,120,40]);
 R.timers.push(setTimeout(()=>{if(R.call&&R.call.phase==="incoming"){A.ringStop();$("#incoming").classList.remove("on");send({t:"reject",to:m.from,cid:m.cid});teardown(false);toast("不在着信がありました","warn");logCall("missed",0)}},40000))}
 async function acceptCall(){
@@ -1541,7 +1543,7 @@ wrap.innerHTML=`
     ${connected?`<span class="chip ${qchip}" id="qBadge"><i class="dot"></i>${R.quality}</span>`:""}</div>
   ${connected?`<div class="timer" id="callTimer">${fmtT((now()-c.startedAt)/1000)}</div>`
    :c.phase==="ended"?`<div class="timer" style="color:var(--amber)">${fmtT(dur)}</div><p class="muted" style="font-size:13px;margin-top:6px">${c.endReason==="remote"?"相手が終了しました":c.endReason==="local"?"通話を終了しました":"接続は完了しませんでした"}</p>${c.netDebug?`<p class="hint" style="margin-top:8px">${esc(c.netDebug)}</p>`:""}`
-   :`<p class="muted" style="font-size:13px;margin-top:12px;max-width:340px;line-height:1.7">${c.phase==="ringing"?"相手の端末を鳴らしています。応答を待っています…":c.phase==="waiting"?"招待コードを送り、応答コードを待ちています。":"直接の経路を探しています…"}</p>`}
+   :`<p class="muted" style="font-size:13px;margin-top:12px;max-width:340px;line-height:1.7">${c.phase==="ringing"? (c.ringingConfirmed?"相手の端末が着信を受信しました。応答を待っています…":"相手の端末への着信を確認しています…"):c.phase==="waiting"?"招待コードを送り、応答コードを待ちています。":"直接の経路を探しています…"}</p>`}
   ${c.phase!=="ended"?`<p class="hint" id="callNet" style="margin:6px auto 0">${esc(connectionDetails())}</p>`:""}
   ${R.needPlay&&connected?`<button class="btn jade sm" style="margin-top:10px" data-a="play-audio">${icon("vol",14)} 相手の音声を再生する</button>`:""}
   ${micOff&&c.phase!=="ended"?`<div class="notice warn" style="max-width:400px">${icon("micoff",15,2)}<span>マイクが使えません。${R.micError==="denied"&&IOS_AUDIO?"Safariの「ぁあ」→「Webサイトの設定」→「マイク」を「許可」にし、ページを再読み込みしてください。":"ブラウザーのマイク許可を確認してください。"}<button class="btn ghost sm" style="margin-top:7px" data-a="retry-mic">${icon("mic",13)} マイクを許可して再試行</button></span></div>`:""}

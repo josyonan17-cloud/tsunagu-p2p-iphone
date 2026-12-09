@@ -716,7 +716,9 @@ function drawMicWave(){
  const step=o.buf.length>1?w/(o.buf.length-1):w;
  for(let i=0;i<o.buf.length;i++){const v=(o.buf[i]-128)/128;const px=i*step,py=h/2+v*h*.42;i?x.lineTo(px,py):x.moveTo(px,py)}
  x.stroke()}
-function analyse(key,stream){try{const ctx=A.ensure();if(!ctx||!stream)return;const src=ctx.createMediaStreamSource(stream);const an=ctx.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.7;src.connect(an);R.an[key]={an,src,buf:new Uint8Array(an.fftSize)}}catch(e){}}
+function analyse(key,stream){try{const ctx=A.ensure();if(!ctx||!stream)return false;const src=ctx.createMediaStreamSource(stream);const an=ctx.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.7;src.connect(an);const entry={an,src,buf:new Uint8Array(an.fftSize)};
+if(key==="remote"&&IOS_AUDIO){entry.gain=ctx.createGain();entry.gain.gain.value=S.prefs.volume;an.connect(entry.gain);entry.gain.connect(ctx.destination)}
+R.an[key]=entry;return true}catch(e){console.error("音声の解析・出力を開始できませんでした",e);return false}}
 function pollLevels(){for(const k of["local","remote"]){const o=R.an[k];if(!o){R.lv[k]+= (0-R.lv[k])*.2;continue}
 o.an.getByteTimeDomainData(o.buf);let s=0;for(let i=0;i<o.buf.length;i++){const v=(o.buf[i]-128)/128;s+=v*v}
 const rms=Math.sqrt(s/o.buf.length);const t=clamp(rms*3.6,0,1);R.lv[k]+=(t-R.lv[k])*(t>R.lv[k]?.5:.14)}}
@@ -787,6 +789,7 @@ case"cancel":if(R.call&&R.call.id===m.cid&&R.call.dir==="in"){A.ringStop();$("#i
 case"reject":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手が応答を拒否しました","warn");endCall("rejected")}break;
 case"busy":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は別の通話中です","warn");endCall("busy")}break;
 case"offline":if(R.call&&R.call.id===m.cid){A.ringStop();toast("相手は現在オフラインです","warn");endCall("noanswer")}break;
+case"connected":if(R.call&&R.call.id===m.cid){R.call.remoteConnected=true;finishCallConnection()}break;
 case"hangup":if(R.call&&R.call.id===m.cid){A.ringStop();endCall("remote")}break;
 }}
 function refreshPresence(){updateBadges();if(U.view==="home")renderHome();if(U.view==="link")renderLink();if(U.view==="people")renderRows();if(R.call)renderCall()}
@@ -796,13 +799,16 @@ function updateBadges(){const n=R.live.size;["#badge-link","#badge-link2"].forEa
 async function listDevices(){try{const ds=await navigator.mediaDevices.enumerateDevices();
 R.devices=ds.filter(d=>d.kind==="audioinput");R.sinks=ds.filter(d=>d.kind==="audiooutput")}catch(e){R.devices=[];R.sinks=[]}}
 async function getMic(){
-if(!navigator.mediaDevices?.getUserMedia)throw new Error("unsupported");
+if(!window.isSecureContext){const error=new Error("Microphone requires HTTPS");error.name="InsecureContextError";throw error}
+if(!navigator.mediaDevices?.getUserMedia){const error=new Error("Microphone capture is not supported");error.name="NotSupportedError";throw error}
 const c={echoCancellation:S.prefs.ec,noiseSuppression:S.prefs.ns,autoGainControl:S.prefs.agc};
 if(S.prefs.micId)c.deviceId={exact:S.prefs.micId};
 const st=await navigator.mediaDevices.getUserMedia({audio:c,video:false});
 return st}
 function buildMicChain(raw){
 disposeMic();R.raw=raw;
+if(IOS_AUDIO){const track=raw.getAudioTracks()[0];if(!track)throw new Error("No microphone audio track");
+R.micTrack=track;R.stream=new MediaStream([track]);analyse("local",R.stream);return}
 const ctx=A.ensure();
 if(!ctx){R.micTrack=raw.getAudioTracks()[0];R.stream=new MediaStream([R.micTrack]);analyse("local",R.stream);return}
 const src=ctx.createMediaStreamSource(raw),g=ctx.createGain(),dest=ctx.createMediaStreamDestination();
@@ -821,8 +827,16 @@ try{R.nodes.mon?.disconnect()}catch(e){}
 if(S.prefs.monitor){const m=A.ctx.createGain();m.gain.value=.6;R.nodes.g.connect(m);m.connect(A.ctx.destination);R.nodes.mon=m}else R.nodes.mon=null}
 async function ensureMedia(){
 if(R.micTrack)return true;
-try{const raw=await getMic();buildMicChain(raw);await listDevices();return true}
-catch(e){R.micError=e&&e.name==="NotAllowedError"?"denied":(e&&e.name==="NotFoundError"?"nodev":"error");return false}}
+try{const raw=await getMic();buildMicChain(raw);R.micError=null;await listDevices();return true}
+catch(e){
+R.micError=e?.name==="InsecureContextError"?"insecure":e?.name==="NotAllowedError"||e?.name==="SecurityError"?"denied":e?.name==="NotFoundError"?"nodev":e?.name==="NotReadableError"?"busy":e?.name==="NotSupportedError"?"unsupported":"error";
+console.error("マイクを利用できません",e);
+const hint=R.micError==="insecure"?"マイクを使うにはHTTPSのページで開いてください。":
+R.micError==="denied"?(IOS_AUDIO?"iPhoneのSafariで「ぁあ」→「Webサイトの設定」→「マイク」を「許可」にして、ページを再読み込みしてください。":"ブラウザーのサイト設定でマイクを許可してください。"):
+R.micError==="nodev"?"マイクが見つかりません。端末のマイク設定をご確認ください。":
+R.micError==="busy"?"マイクを別のアプリが使用中です。ほかの通話アプリを閉じて再試行してください。":
+R.micError==="unsupported"?"このブラウザーはマイク通話に対応していません。HTTPSのSafariで開いてください。":"マイクを開始できませんでした。HTTPSのSafariで開き直してください。";
+toast(hint,"warn");return false}}
 async function switchMic(id){
 S.prefs.micId=id;persist();
 if(!R.call)return;
@@ -873,14 +887,22 @@ send({t:"ice",to:R.call.peer.id,cid:R.call.id,c:e.candidate.toJSON(),via:R.call.
 pc.ontrack=e=>{
  if(e.track.kind==="video"){const v=$("#remoteVideo");if(v){v.srcObject=e.streams[0]||new MediaStream([e.track]);v.hidden=false}return}
 const st=e.streams[0]||new MediaStream([e.track]);
-const au=$("#remoteAudio");au.autoplay=true;au.playsInline=true;au.muted=false;au.srcObject=st;
-if(!IOS_AUDIO){try{au.volume=S.prefs.volume}catch(error){console.warn("受信音量を設定できませんでした",error)}}
+const au=$("#remoteAudio");au.autoplay=true;au.playsInline=true;au.muted=IOS_AUDIO;au.srcObject=st;
+if(IOS_AUDIO){
+const routed=analyse("remote",st);
+if(routed&&A.ctx?.state==="running"){R.needPlay=false;return}
+R.needPlay=true;if(R.call)renderCall();return
+}
+try{au.volume=S.prefs.volume}catch(error){console.warn("受信音量を設定できませんでした",error)}
 if(S.prefs.sinkId&&au.setSinkId)au.setSinkId(S.prefs.sinkId).catch(()=>{});
 au.play().then(()=>{R.needPlay=false}).catch(error=>{console.warn("受信音声の自動再生に失敗しました",error);R.needPlay=true;if(R.call)renderCall()});
 analyse("remote",st)};
 pc.onconnectionstatechange=()=>{
 const s=pc.connectionState;
-if(s==="connected"){if(R.call&&R.call.phase!=="connected")onConnected()}
+if(s==="connected"&&R.call){
+if(!R.call.localConnected){R.call.localConnected=true;send({t:"connected",to:R.call.peer.id,cid:R.call.id,via:R.call.via})}
+finishCallConnection()
+}
 else if(s==="failed"){if(R.call){toast("接続できませんでした。ネットワークをご確認ください","danger");A.fail();endCall("failed")}}
 else if(s==="disconnected"){if(R.call&&R.call.phase==="connected"){R.call.dcAt=now();
 R.timers.push(setTimeout(()=>{if(R.call&&pc.connectionState==="disconnected"){toast("接続が切れました","warn");endCall("lost")}},5000))}}
@@ -911,7 +933,7 @@ R.msgs.push({side:"me",name:ME.name,text:t,ts:now()});pushMsg();A.blip();dcSend(
 /* ===================== call flow ===================== */
 function newCall(peerObj,dir,via){
 return{id:uid(),peer:{id:peerObj.id,name:peerObj.name,color:peerObj.color},dir,via,phase:dir==="out"?"dialing":"incoming",
-startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0}}
+startedAt:0,muted:false,chat:false,dcAt:0,mode:"audio",qsum:0,qn:0,localConnected:false,remoteConnected:false}}
 async function startCall(id){
 if(R.call){toast("すでに通話中です","warn");return}
 const p=livePeer(id)||peer(id);
@@ -957,11 +979,12 @@ if(tr){R.sender=tr.sender;if(R.micTrack)await R.sender.replaceTrack(R.micTrack)}
 await flushIce();
 const an=await R.pc.createAnswer();await R.pc.setLocalDescription(an);
 send({t:"answer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},via:R.call.via});
+startConnectionTimeout();
 }catch(e){toast("応答に失敗しました","danger");endCall("failed")}}
 function rejectCall(){if(!R.call)return;A.ringStop();send({t:"reject",to:R.call.peer.id,cid:R.call.id});$("#incoming").classList.remove("on");logCall("rejected",0);teardown(false);toast("着信を拒否しました","info")}
 async function onAnswer(m){
 if(!R.call||R.call.id!==m.cid)return;
-try{await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));R.call.phase="connecting";A.ringStop();renderCall();await flushIce()}
+try{await R.pc.setRemoteDescription(new RTCSessionDescription(m.sdp));R.call.phase="connecting";A.ringStop();startConnectionTimeout();renderCall();await flushIce()}
 catch(e){toast("接続の確立に失敗しました","danger");endCall("failed")}}
 async function handleScreenOffer(m){
  if(!R.call||R.call.id!==m.cid||!R.pc)return;
@@ -981,6 +1004,11 @@ const c=new RTCIceCandidate(m.c);
 if(R.pc&&R.pc.remoteDescription){try{await R.pc.addIceCandidate(c)}catch(e){}}
 else R.pending.push(c)}
 async function flushIce(){for(const c of R.pending){try{await R.pc.addIceCandidate(c)}catch(e){}}R.pending=[]}
+function finishCallConnection(){
+if(R.call&&R.pc?.connectionState==="connected"&&R.call.localConnected&&R.call.remoteConnected&&R.call.phase!=="connected")onConnected()}
+function startConnectionTimeout(){
+const cid=R.call?.id;if(!cid)return;
+R.timers.push(setTimeout(()=>{if(R.call?.id===cid&&R.call.phase==="connecting"){toast("双方の接続を確認できませんでした。もう一度おかけください","warn");endCall("failed")}},25000))}
 function onConnected(){
 if(!R.call)return;
 R.call.phase="connected";R.call.startedAt=now();A.ringStop();A.chime();vib([20,60,20]);
@@ -1034,7 +1062,7 @@ persist();U.flash=c.id;if(U.view==="log")renderLog();if(U.view==="home")renderHo
 function endCall(reason){
 if(!R.call)return;
 const c=R.call;const dur=c.phase==="connected"?(now()-c.startedAt)/1000:0;
-if(c.dir==="out")send({t:"hangup",to:c.peer.id,cid:c.id});
+if(reason!=="remote"&&reason!=="rejected")send({t:"hangup",to:c.peer.id,cid:c.id,via:c.via});
 if(c.phase==="connected"){logCall("done",dur);A.bye()}
 else if(reason!=="remote"&&reason!=="rejected"){logCall(reason==="noanswer"?"noanswer":reason==="busy"?"busy":"failed",0)}
 else if(reason==="remote"){logCall(c.dir==="in"?"done":"done",dur)}
@@ -1044,7 +1072,7 @@ A.ringStop();clearInterval(R.iv);clearInterval(R.statIv);R.iv=R.statIv=null;
 try{R.dc?.close()}catch(e){}try{R.pc?.close()}catch(e){}
 R.dc=null;R.pc=null;R.sender=null;R.lastBytes=0;
 try{$("#remoteAudio").srcObject=null}catch(e){}
-try{R.an.remote?.src.disconnect()}catch(e){}delete R.an.remote;
+try{R.an.remote?.src.disconnect();R.an.remote?.gain?.disconnect()}catch(e){}delete R.an.remote;
 disposeMic();
 renderCall();hello();
 if(reason==="remote")toast(`${nm} が通話を終了しました`,"info");
@@ -1056,7 +1084,7 @@ A.ringStop();R.timers.forEach(clearTimeout);R.timers=[];clearInterval(R.iv);clea
 try{R.dc?.close()}catch(e){}try{R.pc?.close()}catch(e){}
 R.dc=null;R.pc=null;R.sender=null;R.call=null;R.pending=[];R.lastBytes=0;
 try{$("#remoteAudio").srcObject=null}catch(e){}
-try{R.an.remote?.src.disconnect()}catch(e){}delete R.an.remote;
+try{R.an.remote?.src.disconnect();R.an.remote?.gain?.disconnect()}catch(e){}delete R.an.remote;
 disposeMic();
 $("#callOverlay").classList.remove("on");$("#incoming").classList.remove("on");lock();hello();renderView()}
 function closeCall(){const c=R.call;if(!c)return;
@@ -1424,7 +1452,7 @@ wrap.innerHTML=`
    :c.phase==="ended"?`<div class="timer" style="color:var(--amber)">${fmtT(dur)}</div><p class="muted" style="font-size:13px;margin-top:6px">${c.endReason==="remote"?"相手が終了しました":c.endReason==="local"?"通話を終了しました":"接続は完了しませんでした"}</p>`
    :`<p class="muted" style="font-size:13px;margin-top:12px;max-width:340px;line-height:1.7">${c.phase==="ringing"?"相手の端末を鳴らしています。応答を待っています…":c.phase==="waiting"?"招待コードを送り、応答コードを待ちています。":"直接の経路を探しています…"}</p>`}
   ${R.needPlay&&connected?`<button class="btn jade sm" style="margin-top:10px" data-a="play-audio">${icon("vol",14)} 相手の音声を再生する</button>`:""}
-  ${micOff&&c.phase!=="ended"?`<div class="notice warn" style="max-width:400px">${icon("micoff",15,2)}<span>マイクが使えません。文字チャットは利用できます。<button class="btn ghost sm" style="margin-top:7px" data-a="retry-mic">${icon("mic",13)} マイクを許可して再接続</button></span></div>`:""}
+  ${micOff&&c.phase!=="ended"?`<div class="notice warn" style="max-width:400px">${icon("micoff",15,2)}<span>マイクが使えません。${R.micError==="denied"&&IOS_AUDIO?"Safariの「ぁあ」→「Webサイトの設定」→「マイク」を「許可」にし、ページを再読み込みしてください。":"ブラウザーのマイク許可を確認してください。"}<button class="btn ghost sm" style="margin-top:7px" data-a="retry-mic">${icon("mic",13)} マイクを許可して再試行</button></span></div>`:""}
   ${R.manual?.role==="guest"&&!connected&&R.manual.code?`
   <div class="codebox" style="width:min(520px,100%);margin:14px auto 0;text-align:left">
     <div class="ct" style="margin-bottom:7px">応答コード</div>
@@ -1464,10 +1492,10 @@ wrap.innerHTML=`
   <div class="console-t">${icon("wave",15,2)} 回線コンソール<span class="q chip ${c.chat?"ok":"off"}">${c.chat?"文字チャネル開":"文字チャネル待機"}</span></div>
   <div class="cgrp"><div class="lbl"><span>マイク</span></div>
     <select class="sel" data-c="mic" ${micOff?"disabled":""}>${R.devices.length?R.devices.map((d,i)=>`<option value="${esc(d.deviceId)}" ${S.prefs.micId===d.deviceId?"selected":""}>${esc(d.label||"マイク "+(i+1))}</option>`).join(""):'<option>既定のマイク</option>'}</select></div>
-  <div class="cgrp"><div class="lbl"><span>送信ゲイン</span><output id="gainOut">${Math.round(S.prefs.micGain*100)}%</output></div>
-    <input type="range" class="rg" data-i="gain" min="0" max="200" value="${Math.round(S.prefs.micGain*100)}" ${micOff?"disabled":""}></div>
-  <div class="cgrp"><div class="lbl"><span>受信音量${IOS_AUDIO?"（本体ボタンで調整）":""}</span><output id="volOut">${Math.round(S.prefs.volume*100)}%</output></div>
-    <input type="range" class="rg jade" data-i="vol" min="0" max="100" value="${Math.round(S.prefs.volume*100)}" ${IOS_AUDIO?"disabled":""}></div>
+  <div class="cgrp"><div class="lbl"><span>送信ゲイン${IOS_AUDIO?"（iPhoneでは調整不可）":""}</span><output id="gainOut">${Math.round(S.prefs.micGain*100)}%</output></div>
+    <input type="range" class="rg" data-i="gain" min="0" max="200" value="${Math.round(S.prefs.micGain*100)}" ${micOff||IOS_AUDIO?"disabled":""}></div>
+  <div class="cgrp"><div class="lbl"><span>受信音量</span><output id="volOut">${Math.round(S.prefs.volume*100)}%</output></div>
+    <input type="range" class="rg jade" data-i="vol" min="0" max="100" value="${Math.round(S.prefs.volume*100)}"></div>
   <div class="cgrp"><div class="lbl"><span>出力先</span></div>
     <select class="sel" data-c="sink" ${R.sinks.length&&"setSinkId"in HTMLMediaElement.prototype?"":"disabled"}>${R.sinks.length?R.sinks.map((d,i)=>`<option value="${esc(d.deviceId)}" ${S.prefs.sinkId===d.deviceId?"selected":""}>${esc(d.label||"スピーカー "+(i+1))}</option>`).join(""):'<option>既定のスピーカー</option>'}</select></div>
   <div class="cgrp">
@@ -1541,7 +1569,7 @@ else{d.innerHTML=head("設定")+`<div class="db">
 <div class="srow"><span class="k">ノイズ抑制</span><span class="c"><label class="sw"><input type="checkbox" data-c="ns" ${S.prefs.ns?"checked":""}></label></span></div>
 <div class="srow"><span class="k">エコーキャンセル</span><span class="c"><label class="sw"><input type="checkbox" data-c="ec" ${S.prefs.ec?"checked":""}></label></span></div>
 <div class="srow"><span class="k">自動利得</span><span class="c"><label class="sw"><input type="checkbox" data-c="agc" ${S.prefs.agc?"checked":""}></label></span></div>
-<div class="srg"><div class="t"><span>送信ゲイン</span><output id="sGainOut">${Math.round(S.prefs.micGain*100)}%</output></div><input type="range" class="rg" data-i="gain" min="0" max="200" value="${Math.round(S.prefs.micGain*100)}"></div></div>
+<div class="srg"><div class="t"><span>送信ゲイン${IOS_AUDIO?"（iPhoneでは調整不可）":""}</span><output id="sGainOut">${Math.round(S.prefs.micGain*100)}%</output></div><input type="range" class="rg" data-i="gain" min="0" max="200" value="${Math.round(S.prefs.micGain*100)}" ${IOS_AUDIO?"disabled":""}></div></div>
 <div class="sgrp"><div class="ct">データ</div>
 <p class="faint" style="font-size:12px;margin:9px 0 11px">連絡先・履歴・設定はこの端末のブラウザ内だけに保存されます。音声やメッセージは一切保存されません。</p>
 <button class="btn ghost blk" data-a="export" style="margin-bottom:9px">${icon("dl",15)} 連絡先と履歴を書き出す</button>
@@ -1616,8 +1644,11 @@ case"mute":if(R.call){R.call.muted=!R.call.muted;applyMute();A.tap();renderCall(
 case"monitor":S.prefs.monitor=!S.prefs.monitor;persist();applyMonitor();A.tap();renderCall();break;
 case"start-screen":startScreenShare();break;
 case"stop-screen":stopScreenShare();break;
-case"retry-mic":{const ok=await ensureMedia();if(ok){R.call.mode="audio";if(R.sender)try{await R.sender.replaceTrack(R.micTrack)}catch(x){}applyMute();toast("マイクを有効にしました","ok")}else toast("マイクを許可できませんでした","danger");renderCall();break}
-case"play-audio":{const au=$("#remoteAudio");try{A.ensure();au.muted=false;await au.play();R.needPlay=false;renderCall()}catch(x){console.error("受信音声を再生できませんでした",x);toast("音声を再生できませんでした。本体の消音設定と音量をご確認ください","warn")}break}
+case"retry-mic":{const ok=await ensureMedia();if(ok){R.call.mode="audio";if(R.sender)try{await R.sender.replaceTrack(R.micTrack)}catch(x){console.error("マイクトラックを接続できませんでした",x);toast("マイクを通話に接続できませんでした","danger");break}applyMute();toast("マイクを有効にしました","ok")}renderCall();break}
+case"play-audio":{const au=$("#remoteAudio");try{const ctx=A.ensure();if(ctx?.state==="suspended")await ctx.resume();
+if(IOS_AUDIO&&R.an.remote?.gain){if(ctx.state!=="running")await ctx.resume();if(ctx.state!=="running")throw new Error("AudioContext is not running");R.an.remote.gain.gain.setTargetAtTime(S.prefs.volume,ctx.currentTime,.03);au.muted=true}
+else{au.muted=false;await au.play()}
+R.needPlay=false;renderCall()}catch(x){console.error("受信音声を再生できませんでした",x);toast("音声を再生できませんでした。本体の消音設定と音量をご確認ください","warn")}break}
 case"quick":sendChat(el.dataset.t);break;
 case"renego":if(R.pc&&R.call){try{const of=await R.pc.createOffer({iceRestart:true});await R.pc.setLocalDescription(of);
 send({t:"offer",to:R.call.peer.id,cid:R.call.id,sdp:R.pc.localDescription,me:{id:ME.id,name:ME.name,color:ME.color},mode:R.call.mode,via:R.call.via});
@@ -1649,7 +1680,8 @@ document.addEventListener("input",e=>{const k=e.target.dataset.i;if(!k)return;co
 switch(k){
 case"q":U.q=v;renderRows();break;
 case"lq":U.lq=v;renderLogRows();break;
-case"vol":S.prefs.volume=+v/100;persist();if(!IOS_AUDIO){try{$("#remoteAudio").volume=S.prefs.volume}catch(error){console.warn("受信音量を設定できませんでした",error)}}
+case"vol":S.prefs.volume=+v/100;persist();if(IOS_AUDIO&&R.an.remote?.gain&&A.ctx){R.an.remote.gain.gain.setTargetAtTime(S.prefs.volume,A.ctx.currentTime,.03)}
+else if(!IOS_AUDIO){try{$("#remoteAudio").volume=S.prefs.volume}catch(error){console.warn("受信音量を設定できませんでした",error)}}
 {const o=$("#volOut");if(o)o.textContent=v+"%"}{const o=$("#sVolOut");if(o)o.textContent=v+"%"}break;
 case"gain":S.prefs.micGain=+v/100;persist();if(R.nodes.g&&A.ctx)R.nodes.g.gain.setTargetAtTime(S.prefs.micGain,A.ctx.currentTime,.03);
 {const o=$("#gainOut");if(o)o.textContent=v+"%"}{const o=$("#sGainOut");if(o)o.textContent=v+"%"}break;

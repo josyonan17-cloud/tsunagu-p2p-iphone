@@ -44,3 +44,19 @@ test("rejects malformed ICE candidates", () => {
     t: "ice", to: "DEF-347", cid: "call-3", c: "not-an-object"
   }, sender), null);
 });
+
+test("relays per-peer connection acknowledgements", () => {
+  const packet = sanitizeSignal({
+    t: "connected",
+    to: "DEF-347",
+    cid: "call-4",
+    via: "local",
+    from: "FAK-999"
+  }, sender);
+
+  assert.equal(packet.t, "connected");
+  assert.equal(packet.from, sender.id);
+  assert.equal(packet.to, "DEF-347");
+  assert.equal(packet.cid, "call-4");
+  assert.equal(packet.via, "remote");
+});

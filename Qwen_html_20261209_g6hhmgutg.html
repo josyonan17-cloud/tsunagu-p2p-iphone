@@ -793,7 +793,7 @@ function sizeBg(){const d=Math.min(devicePixelRatio||1,2);B.w=innerWidth;B.h=inn
 function parts(){const n=Math.round(80*S.prefs.fx*(B.w<700?.45:1)),c=Object.keys(B.sp);B.p=[];for(let i=0;i<n;i++)B.p.push({x:Math.random()*B.w,y:Math.random()*B.h,s:.16+Math.random()*.48,v:REDUCED?0:5+Math.random()*12,ph:Math.random()*6.3,tw:REDUCED?0:.5+Math.random()*1.4,a:.12+Math.random()*.38,c:c[i%c.length],dx:(Math.random()-.5)*4})}
 function drawBg(t,dt){const x=B.x;x.clearRect(0,0,B.w,B.h);for(const p of B.p){p.y-=p.v*dt/1000;p.x+=p.dx*dt/1000;if(p.y<-40){p.y=B.h+40;p.x=Math.random()*B.w}if(p.x<-40)p.x=B.w+40;if(p.x>B.w+40)p.x=-40;x.globalAlpha=p.a*(.55+.45*Math.sin(t*.001*p.tw+p.ph));const s=p.s*64;x.drawImage(B.sp[p.c],p.x-s/2,p.y-s/2,s,s)}x.globalAlpha=1}
 let raf=null,last=0;
-function loop(t){raf=requestAnimationFrame(loop);const dt=Math.min(50,t-(last||t));last=t;drawBg(t,dt);if(R.call)drawLevels()}
+function loop(t){raf=requestAnimationFrame(loop);const dt=Math.min(50,t-(last||t));last=t;drawBg(t,dt);if(R.call){drawLevels();drawMicWave()}}
 function drawLevels(){const l=$("#mLocal"),r=$("#mRemote");if(!l||!r)return;
 const lv=R.lv.local,rv=R.lv.remote;
 l.style.width=(lv*100).toFixed(1)+"%";r.style.width=(rv*100).toFixed(1)+"%";

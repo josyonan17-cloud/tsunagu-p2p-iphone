@@ -102,6 +102,12 @@ test("call screen includes an accelerating infinity light icon", () => {
   assert.match(html, /repeatCount="indefinite"/);
 });
 
+test("call animation loop redraws the live microphone input waveform", () => {
+  const loop = extractFunction("function loop(t){", "\nfunction drawLevels()");
+  assert.match(loop, /if\(R\.call\)\{drawLevels\(\);drawMicWave\(\)\}/);
+  assert.match(html, /const o=R\.an\.local;[\s\S]*o\.an\.getByteTimeDomainData\(o\.buf\)/);
+});
+
 test("profile palette contains 12 ordered colors and patterns", () => {
   const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
   for (const name of ["赤","橙","黄","緑","水","青","紫","白","黒","ネオン","斜め柄","レインボー"]) {

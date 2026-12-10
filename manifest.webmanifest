@@ -4,7 +4,7 @@
   "short_name": "テレパ",
   "description": "相手のIDを登録し、オンライン中に1対1で直接通話できます",
   "lang": "ja",
-  "start_url": "./Qwen_html_20261209_g6hhmgutg.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

@@ -97,7 +97,8 @@ test("call signaling does not wait for ICE gathering or microphone permission de
 test("call screen includes an accelerating infinity light icon", () => {
   const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
   assert.match(html, /class="infinity-runner"/);
-  assert.match(html, /keyTimes="0;.20;.38;.52;.68;.82;1"/);
+  assert.match(html, /track-live/);
+  assert.match(html, /@keyframes infinity-trace/);
   assert.match(html, /repeatCount="indefinite"/);
 });
 

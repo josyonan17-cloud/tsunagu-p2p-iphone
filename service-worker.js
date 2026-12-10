@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE_NAME = "tsunagu-p2p-v18";
-const APP_URL = new URL("Qwen_html_20261209_g6hhmgutg.html", self.registration.scope);
+const CACHE_NAME = "tsunagu-p2p-v20";
+const APP_URL = new URL("index.html", self.registration.scope);
 const APP_ASSETS = [
   APP_URL.href,
   new URL("manifest.webmanifest", self.registration.scope).href,

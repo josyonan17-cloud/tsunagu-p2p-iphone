@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "tsunagu-p2p-v20";
+const CACHE_NAME = "tsunagu-p2p-v21";
 const APP_URL = new URL("index.html", self.registration.scope);
 const APP_ASSETS = [
   APP_URL.href,

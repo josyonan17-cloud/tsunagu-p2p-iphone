@@ -98,6 +98,8 @@ test("call screen includes an accelerating infinity light icon", () => {
   const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
   assert.match(html, /class="infinity-runner"/);
   assert.match(html, /track-live/);
+  assert.match(html, /\.infinity-runner \.track-live\{[^}]*stroke:#4dc3ff/);
+  assert.match(html, /\.infinity-runner \.light\{[^}]*stroke:#8fdcff/);
   assert.match(html, /@keyframes infinity-trace/);
   assert.match(html, /repeatCount="indefinite"/);
 });

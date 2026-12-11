@@ -95,19 +95,176 @@ test("call signaling does not wait for ICE gathering or microphone permission de
 });
 
 test("call screen includes an accelerating infinity light icon", () => {
-  const html = fs.readFileSync(new URL("../Qwen_html_20261209_g6hhmgutg.html", import.meta.url), "utf8");
-  assert.match(html, /class="infinity-runner"/);
-  assert.match(html, /track-live/);
-  assert.match(html, /\.infinity-runner \.track-live\{[^}]*stroke:#4dc3ff/);
-  assert.match(html, /\.infinity-runner \.light\{[^}]*stroke:#8fdcff/);
-  assert.match(html, /@keyframes infinity-trace/);
-  assert.match(html, /repeatCount="indefinite"/);
+  for (const file of ["../index.html", "../Qwen_html_20261209_g6hhmgutg.html"]) {
+    const html = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+    const match = html.match(/<svg class="infinity-runner"[\s\S]*?<\/svg>/);
+    assert.ok(match, `${file} should contain the call icon`);
+    const svg = match[0];
+    assert.match(svg, /class="track-live" pathLength="244"/);
+    assert.match(svg, /class="track-tail far"/);
+    assert.match(svg, /class="track-bloom"/);
+    assert.match(svg, /class="track-live-inner"/);
+    assert.match(svg, /class="track-filament"/);
+    assert.match(svg, /class="track-core"/);
+    assert.doesNotMatch(svg, /class="track" d=/);
+    assert.doesNotMatch(svg, /fill="#000000"/);
+    assert.match(html, /\.infinity-runner \.track-live\{[^}]*stroke:url\(#infinity-live-gradient\)/);
+    assert.match(html, /\.infinity-runner \.track-live\{[^}]*stroke-width:1\.8/);
+    assert.match(html, /\.infinity-runner \.track-tail\{[^}]*stroke-width:2\.2;[^}]*stroke-dasharray:8 114/);
+    assert.match(html, /animation:infinity-trace 2s linear infinite/);
+    assert.match(html, /0%\{stroke-dashoffset:122;animation-timing-function:cubic-bezier/);
+    assert.match(html, /75%\{stroke-dashoffset:-92\.72;animation-timing-function:cubic-bezier/);
+    assert.match(html, /<stop class="slow-color-left" offset="0" stop-color="#1877b8"\/>/);
+    assert.match(html, /<stop class="slow-color-right" offset="1" stop-color="#8fdcff"\/>/);
+    assert.match(html, /phase>=864\.6&&infinityColorStage<1/);
+    assert.match(html, /phase>=1500&&infinityColorStage<2/);
+    assert.match(html, /@keyframes infinity-trace/);
+    assert.match(html, /repeatCount="indefinite"/);
+  }
+});
+
+test("chat draft survives rerenders and chat refresh fills the call screen", () => {
+  const capture = extractFunction("function captureChatInputState(){", "\nfunction restoreChatInputState");
+  const restore = extractFunction("function restoreChatInputState(state){", "\nfunction renderCall");
+  const oldInput = {
+    value: "入力中のメッセージ",
+    selectionStart: 2,
+    selectionEnd: 8,
+    selectionDirection: "forward",
+    disabled: false
+  };
+  const context = {
+    currentInput: oldInput,
+    document: { activeElement: oldInput },
+    $(selector) { return selector === "#chatInput" ? context.currentInput : null; }
+  };
+  const state = vm.runInNewContext(`${capture}; captureChatInputState()`, context);
+  const newInput = {
+    value: "",
+    disabled: false,
+    focus() { context.document.activeElement = this; },
+    setSelectionRange(start, end, direction) {
+      this.selectionStart = start;
+      this.selectionEnd = end;
+      this.selectionDirection = direction;
+    }
+  };
+  context.currentInput = newInput;
+  vm.runInNewContext(`${restore}; restoreChatInputState(state)`, { ...context, state });
+
+  assert.equal(newInput.value, oldInput.value);
+  assert.equal(context.document.activeElement, newInput);
+  assert.deepEqual(
+    [newInput.selectionStart, newInput.selectionEnd, newInput.selectionDirection],
+    [2, 8, "forward"]
+  );
+
+  const refreshPresence = extractFunction("function refreshPresence(){", "\nfunction updateBadges");
+  let callRenders = 0;
+  vm.runInNewContext(`${refreshPresence}; refreshPresence()`, {
+    updateBadges() {},
+    U: { view: "call" },
+    R: { call: {} },
+    renderCall() { callRenders++; }
+  });
+  assert.equal(callRenders, 0);
+
+  for (const file of ["../index.html", "../Qwen_html_20261209_g6hhmgutg.html"]) {
+    const source = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(source, /\.coverlay\.chat-fullscreen \.chat\{[^}]*position:absolute;inset:0/);
+    assert.match(source, /class="stickers" role="group" aria-label="スタンプ"/);
+    assert.match(source, /data-a="sticker"/);
+    assert.match(source, /はい、聞こえるよ/);
+    assert.match(source, /今向かっています/);
+    assert.match(source, /case"call-settings"/);
+  }
 });
 
 test("call animation loop redraws the live microphone input waveform", () => {
   const loop = extractFunction("function loop(t){", "\nfunction drawLevels()");
-  assert.match(loop, /if\(R\.call\)\{drawLevels\(\);drawMicWave\(\)\}/);
+  assert.match(loop, /if\(R\.call\)\{updateInfinityColors\(\);drawLevels\(\);drawMicWave\(\)\}/);
   assert.match(html, /const o=R\.an\.local;[\s\S]*o\.an\.getByteTimeDomainData\(o\.buf\)/);
+});
+
+test("infinity light starts red and green, then randomizes later slow sections", () => {
+  const update = extractFunction("function updateInfinityColors(){", "\nlet raf=null,last=0;");
+  const left = { style: {} };
+  const right = { style: {} };
+  const gradient = { querySelector: selector => selector === ".slow-color-left" ? left : right };
+  const live = {
+    getAnimations: () => [{ animationName: "infinity-trace", currentTime: 1499 }],
+    ownerSVGElement: { querySelector: () => gradient }
+  };
+  const context = {
+    document: { querySelector: () => live },
+    infinityColorLive: null,
+    infinityColorCycle: -1,
+    infinityColorStage: -1,
+    infinityLastColorPair: null,
+    Math: { floor: Math.floor, random: () => 0 },
+    console
+  };
+  const run = () => vm.runInNewContext(`${update}; updateInfinityColors()`, context);
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 800 }];
+  run();
+  assert.equal(left.style.stopColor, "#1877b8");
+  assert.equal(right.style.stopColor, "#8fdcff");
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 900 }];
+  run();
+  assert.equal(left.style.stopColor, "#ff4d5a");
+  assert.equal(right.style.stopColor, "#b76bff");
+  assert.equal(left.style.transition, "stop-color 220ms cubic-bezier(.2,.75,.25,1)");
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 1500 }];
+  run();
+  assert.equal(left.style.stopColor, "#ff4d5a");
+  assert.equal(right.style.stopColor, "#42dd83");
+  assert.equal(left.style.transition, "stop-color 220ms cubic-bezier(.2,.75,.25,1)");
+  const previousColorPair = context.infinityLastColorPair;
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 1700 }];
+  run();
+  assert.equal(left.style.stopColor, "#ff4d5a");
+  assert.equal(right.style.stopColor, "#42dd83");
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 2000 }];
+  run();
+  assert.equal(left.style.stopColor, "#1877b8");
+  assert.equal(right.style.stopColor, "#8fdcff");
+
+  live.getAnimations = () => [{ animationName: "infinity-trace", currentTime: 3500 }];
+  run();
+  assert.notEqual(context.infinityLastColorPair, previousColorPair);
+  assert.equal(context.infinityLastColorPair, "0:1");
+});
+
+test("standalone infinity SVG loops one full lap with alternating speed", () => {
+  const svg = fs.readFileSync(new URL("../infinity-svg-preview.svg", import.meta.url), "utf8");
+  assert.match(svg, /pathLength="244"/);
+  assert.match(svg, /stroke-dasharray="8 114"/);
+  assert.match(svg, /stroke-width="1\.8"/);
+  assert.match(svg, /opacity="\.06"/);
+  assert.match(svg, /opacity="\.12"/);
+  assert.match(svg, /opacity="\.26"/);
+  assert.doesNotMatch(svg, /stroke="#020711"|stroke="url\(#track\)"/);
+  assert.doesNotMatch(svg, /fill="#000000"/);
+  assert.match(svg, /<stop class="slow-color-left" offset="0" stop-color="#1877b8"\/>/);
+  assert.match(svg, /<stop class="slow-color-right" offset="1" stop-color="#8fdcff"\/>/);
+  assert.match(svg, /values="[^"]*;#ffe34d;/);
+  assert.match(svg, /values="[^"]*;#42dd83;/);
+  assert.match(svg, /values="[^"]*;#4d8dff;/);
+  assert.match(svg, /stroke="url\(#infinity-live-gradient\)"/);
+  assert.match(svg, /values="122;-92\.72;-122"/);
+  assert.match(svg, /dur="2s"/);
+  assert.match(svg, /calcMode="spline" keySplines="[^"]+" repeatCount="indefinite"/);
+  assert.match(svg, /phase >= 1500 && colorStage < 2/);
+  assert.match(svg, /Math\.random\(\)/);
+  assert.doesNotMatch(svg, /M47 16L47\.8/);
+  assert.match(html, /\.track-live\{[^}]*stroke:url\(#infinity-live-gradient\)/);
+  assert.match(html, /id="infinity-live-gradient" gradientUnits="userSpaceOnUse" x1="42" y1="19" x2="52" y2="19"/);
+  assert.doesNotMatch(html, /class="intersection-flash"/);
 });
 
 test("profile palette contains 12 ordered colors and patterns", () => {
